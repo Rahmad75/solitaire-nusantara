@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Solitaire Nusantara - Solok Studio</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:Arial,sans-serif;background:radial-gradient(circle at 50% 30%,#8f0f2b,#5c0719);color:#fff;min-height:100vh;padding:8px 6px 84px}
+h1{font-size:26px;margin:2px 0 0;text-align:center}.sub{text-align:center;opacity:.9;margin-bottom:10px}
+.bar{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.pill,.btn{background:#ffffff2b;border:1px solid #ffffff55;border-radius:999px;padding:8px 13px;font-weight:bold}
+.btn{background:#ffd84d;color:#222;border:0;cursor:pointer;font-size:15px}
+#msg{text-align:center;min-height:20px;font-weight:bold;margin:2px 4px 6px;font-size:14px}
+.topbar{display:flex;justify-content:space-between;max-width:760px;margin:2px auto 8px;font-size:19px;padding:0 4px}
+.bottombar{position:fixed;left:0;right:0;bottom:0;background:#00000055;display:flex;justify-content:space-around;padding:8px 0 12px;z-index:50}
+.bottombar button{background:none;border:0;color:#fff;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+.bottombar .ic{font-size:24px}
+.modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:60}
+.modal .box{background:#fff;color:#222;border-radius:14px;padding:20px;width:85%;max-width:340px;text-align:center}
+.modal button{background:#c8102e;color:#fff;border:0;border-radius:999px;padding:10px 18px;font-weight:bold;margin:6px;cursor:pointer}
+.wastewrap{position:relative;aspect-ratio:.7}
+.count{position:absolute;left:3px;bottom:2px;background:#000a;color:#fff;font-size:12px;padding:1px 5px;border-radius:4px;z-index:5}
+.board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;max-width:760px;margin:auto}
+.slot{aspect-ratio:.7;border:2px dashed #ffffff66;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:30px;color:#ffffff55}
+.col{position:relative;min-height:340px}
+.card{position:absolute;left:0;width:100%;aspect-ratio:.7;background:#fff;border-radius:8px;box-shadow:0 2px 5px #0008;padding:3px;cursor:pointer;overflow:hidden}
+.card.red{color:#d81f35}.card.black{color:#17202a}
+.card .r{font-size:clamp(15px,4.5vw,24px);font-weight:900;line-height:1}
+.card .c{text-align:center;font-size:clamp(24px,7vw,44px);line-height:1.15}
+.card .n{text-align:center;font-size:clamp(7px,2vw,11px);font-weight:900;text-transform:uppercase;line-height:1.05}
+.back{background:repeating-linear-gradient(45deg,#f59e0b 0 6px,#ea580c 6px 12px);border:3px solid #fff;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;font-size:clamp(7px,2vw,11px)}
+.hint{outline:4px solid #ffd84d}.static{position:relative}
+</style></head><body>
+<div class="topbar"><span>Score <b id="score">0</b></span><span id="time">00:00</span><span>Moves <b id="moves">0</b></span></div>
+<div id="msg"></div>
+<div class="board" id="top"></div><div style="height:10px"></div><div class="board" id="tab"></div>
+<div class="bottombar">
+<button onclick="showModal('setModal')"><span class="ic">⚙️</span>Settings</button>
+<button onclick="showTour()"><span class="ic">🏆</span>Tournaments</button>
+<button onclick="newGame()"><span class="ic">➕</span>Game</button>
+<button onclick="hint()"><span class="ic">💡</span>Hint</button>
+<button onclick="undo()"><span class="ic">↩️</span>Undo</button></div>
+<div class="modal" id="setModal"><div class="box"><h3>⚙️ Settings</h3><p>Warna meja</p>
+<button onclick="setTable('merah')">Merah</button><button onclick="setTable('hijau')">Hijau</button>
+<p>Solitaire Nusantara<br>by Solok Studio<br>versi 5</p><button onclick="hideModals()">Tutup</button></div></div>
+<div class="modal" id="tourModal"><div class="box"><h3>🏆 Tournaments</h3><p id="tourText"></p><button onclick="hideModals()">Tutup</button></div></div>
+<script>
+function showModal(id){document.getElementById(id).style.display='flex'}
+function hideModals(){document.querySelectorAll('.modal').forEach(m=>m.style.display='none')}
+function setTable(c){document.body.style.background=c=='hijau'?'radial-gradient(circle at 50% 30%,#0a8a52,#045c37)':'radial-gradient(circle at 50% 30%,#8f0f2b,#5c0719)';hideModals()}
+function showTour(){let b=JSON.parse(localStorage.getItem('sn_best')||'null');
+document.getElementById('tourText').innerHTML=b?('Skor terbaik: <b>'+b.score+'</b><br>Waktu tercepat menang: <b>'+b.time+'</b>'):'Belum ada rekor.<br>Menang dulu satu kali bro!';showModal('tourModal')}
+
+const SUITS=['♠','♥','♦','♣'],RED=[false,true,true,false];
+const NAMES={0:{1:['Danau Toba','🏞️'],11:['Jam Gadang','🕰️'],12:['Bromo','🌋'],13:['Prambanan','🛕']},1:{1:['Ulun Danu','⛩️'],11:['Pantai Pink','🏖️'],12:['Pulau Padar','🏝️'],13:['Tanah Lot','🌅']},2:{1:['Borobudur','🛕'],11:['Malioboro','🏮'],12:['Kawah Ijen','💙'],13:['Monas','🗼']},3:{1:['Raja Ampat','🐠'],11:['Tana Toraja','🏠'],12:['Bunaken','🤿'],13:['Komodo','🦎']}};
+let stock,waste,found,tab,score,moves,seconds,timer,history,hintId,flyFrom=null,flyId=null;
+const R=r=>r==1?'A':r==11?'J':r==12?'Q':r==13?'K':r;
+function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function newGame(){let deck=[];for(let s=0;s<4;s++)for(let r=1;r<=13;r++)deck.push({s,r,up:false,id:s+'-'+r});shuffle(deck);tab=Array.from({length:7},()=>[]);
+for(let c=0;c<7;c++)for(let i=0;i<=c;i++){let card=deck.pop();card.up=i==c;tab[c].push(card)}
+stock=deck;waste=[];found=[[],[],[],[]];score=0;moves=0;seconds=0;history=[];hintId=null;clearInterval(timer);timer=setInterval(()=>{seconds++;if(seconds%10==0)score=Math.max(0,score-2);draw()},1000);msg('');draw()}
+function msg(t){document.getElementById('msg').textContent=t}
+function snap(){history.push(JSON.stringify({stock,waste,found,tab,score,moves}));if(history.length>100)history.shift()}
+function undo(){if(!history.length)return;let x=JSON.parse(history.pop());stock=x.stock;waste=x.waste;found=x.found;tab=x.tab;score=x.score;moves=x.moves;draw()}
+function cardHTML(card,style,click,stat){style=style||'';click=click||'';
+if(!card.up)return '<div class="card back '+(stat?'static':'')+'" style="'+style+'" '+click+'><div>🇮🇩</div><div>NUSANTARA</div></div>';
+let info=NAMES[card.s][card.r],center=info?info[1]:SUITS[card.s],name=info?info[0]:'';
+return '<div id="c-'+card.id+'" class="card '+(RED[card.s]?'red':'black')+' '+(stat?'static':'')+' '+(hintId==card.id?'hint':'')+'" style="'+style+'" '+click+'><div class="r">'+R(card.r)+SUITS[card.s]+'</div><div class="c">'+center+'</div><div class="n">'+name+'</div></div>'}
+
+function captureFly(id){let el=document.getElementById('c-'+id);if(el){flyFrom=el.getBoundingClientRect();flyId=id}}
+function runFly(){if(!flyFrom||!flyId)return;let el=document.getElementById('c-'+flyId);let from=flyFrom;flyFrom=null;flyId=null;
+if(!el)return;let to=el.getBoundingClientRect();let dx=from.left-to.left,dy=from.top-to.top;
+if(!dx&&!dy)return;el.style.transition='none';el.style.transform='translate('+dx+'px,'+dy+'px)';el.style.zIndex=99;
+requestAnimationFrame(function(){requestAnimationFrame(function(){
+el.style.transition='transform .22s ease-out';el.style.transform='translate(0,0)';
+setTimeout(function(){el.style.transition='';el.style.transform=''},240)})})}
+function draw(){document.getElementById('score').textContent=score;document.getElementById('moves').textContent=moves;
+document.getElementById('time').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+let top='';
+for(let s=0;s<4;s++)top+=found[s].length?cardHTML(found[s][found[s].length-1],'','',true):'<div class="slot">A</div>';
+top+='<div class="wastewrap">';let fan=waste.slice(-3);
+fan.forEach(function(card,i){let last=i==fan.length-1;top+=cardHTML(card,'left:'+(i*22)+'px;z-index:'+i,last?'onclick="tapWaste()"':'',false)});
+top+='</div><div></div>';
+top+=stock.length?'<div class="wastewrap" onclick="drawStock()">'+cardHTML({up:false},'','',true)+'<span class="count">'+stock.length+'</span></div>':'<div class="slot" onclick="recycle()">↻</div>';
+document.getElementById('top').innerHTML=top;let h='';
+tab.forEach(function(col,c){h+='<div class="col">';if(!col.length)h+='<div class="slot"></div>';let y=0;
+col.forEach(function(card,i){h+=cardHTML(card,'top:'+y+'px;z-index:'+i,'onclick="tapTab('+c+','+i+')"');y+=card.up?30:15});h+='</div>'});
+document.getElementById('tab').innerHTML=h;runFly()}
+function canFound(card){let f=found[card.s];return card.r==(f.length?f[f.length-1].r+1:1)}
+function canTab(card,col){if(!col.length)return card.r==13;let t=col[col.length-1];return t.up&&RED[t.s]!=RED[card.s]&&card.r==t.r-1}
+function validSeq(col,i){for(let k=i;k<col.length;k++){if(!col[k].up)return false;if(k>i&&(RED[col[k].s]==RED[col[k-1].s]||col[k].r!=col[k-1].r-1))return false}return true}
+function afterMove(revealCol){moves++;hintId=null;
+if(revealCol!==null&&tab[revealCol].length&&!tab[revealCol][tab[revealCol].length-1].up){tab[revealCol][tab[revealCol].length-1].up=true;score+=5;msg('Kartu baru kebuka! +5')}
+if(found.flat().length==52){clearInterval(timer);let bonus=Math.floor(700000/Math.max(seconds,1));score+=bonus;msg('🎉 MENANG! Bonus waktu +'+bonus);let bb=JSON.parse(localStorage.getItem('sn_best')||'null');let tt=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');if(!bb||score>bb.score)localStorage.setItem('sn_best',JSON.stringify({score:score,time:tt}))}draw()}
+function tryMove(cards,remove,revealCol,isWaste){let card=cards[0];
+for(let c=0;c<7;c++){if(c===revealCol)continue;
+if(canTab(card,tab[c])&&revealCol!==null&&tab[revealCol].length>cards.length&&!tab[revealCol][tab[revealCol].length-cards.length-1].up){snap();remove();tab[c].push.apply(tab[c],cards);score+=5;afterMove(revealCol);return true}}
+if(cards.length==1&&card.r<=2&&canFound(card)){snap();remove();found[card.s].push(card);score+=15;afterMove(revealCol);return true}
+for(let c=0;c<7;c++){if(c===revealCol)continue;
+if(canTab(card,tab[c])&&!(tab[c].length==0&&revealCol!==null&&tab[revealCol].length==cards.length)){snap();remove();tab[c].push.apply(tab[c],cards);if(isWaste)score+=5;afterMove(revealCol);return true}}
+if(cards.length==1&&canFound(card)){snap();remove();found[card.s].push(card);score+=15;afterMove(revealCol);return true}return false}
+function tapTab(c,i){captureFly(tab[c][i].id);let col=tab[c];if(!validSeq(col,i)){msg('Kartu itu belum bisa dipindah.');return}let cards=col.slice(i);
+if(!tryMove(cards,function(){tab[c].splice(i)},c,false))msg('Nggak ada tempat buat kartu itu. Tap tumpukan NUSANTARA.')}
+function tapWaste(){if(!waste.length)return;let card=waste[waste.length-1];captureFly(card.id);
+if(!tryMove([card],function(){waste.pop()},null,true))msg('Kartu itu nggak ada tempatnya. Tap tumpukan lagi.')}
+function drawStock(){if(!stock.length)return;let st=document.querySelector('#top .wastewrap:last-child');if(st)flyFrom=st.getBoundingClientRect();snap();let c=stock.pop();flyId=c.id;c.up=true;waste.push(c);moves++;hintId=null;draw()}
+function recycle(){if(stock.length||!waste.length)return;snap();stock=waste.reverse().map(function(c){return{s:c.s,r:c.r,up:false,id:c.id}});waste=[];moves++;score=Math.max(0,score-20);draw()}
+function findHint(){if(waste.length){let c=waste[waste.length-1];if(canFound(c)||tab.some(function(col){return canTab(c,col)}))return c.id}
+for(let a=0;a<7;a++)for(let i=0;i<tab[a].length;i++)if(validSeq(tab[a],i)){let card=tab[a][i];
+if(i==tab[a].length-1&&canFound(card))return card.id;
+if(tab.some(function(d,di){return di!==a&&canTab(card,d)}))return card.id}return null}
+function hint(){hintId=findHint();msg(hintId?'Kartu yang menyala kuning, tap itu.':'Nggak ada jalan, tap tumpukan NUSANTARA.');draw()}
+function autoFinish(){let moved=true,guard=0;
+while(moved&&guard++<60){moved=false;
+if(waste.length&&canFound(waste[waste.length-1])){snap();found[waste[waste.length-1].s].push(waste.pop());score+=15;moves++;moved=true;continue}
+for(let c=0;c<7;c++){let col=tab[c];if(col.length&&col[col.length-1].up&&canFound(col[col.length-1])){snap();let card=col.pop();found[card.s].push(card);score+=15;moves++;
+if(col.length&&!col[col.length-1].up){col[col.length-1].up=true;score+=5}moved=true;break}}}
+if(found.flat().length==52)afterMove(null);else draw()}
+newGame();
+</script></body></html>
