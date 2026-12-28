@@ -1,140 +1,350 @@
-<!DOCTYPE html>
-<html lang="id"><head><style>
-@font-face {
-  font-family: "Optimistic";
-  font-style: normal;
-  font-weight: 400 600;
-  font-display: swap;
-  src: url("/fonts/OptimisticAI_VF_Optimized.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Optimistic Mono";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/OptimisticMono_W_TextRegular.woff2") format("woff2");
-}
-:where(html) {
-  font-family: "Optimistic", system-ui, sans-serif;
-}
-:where(code, pre, kbd, samp) {
-  font-family: "Optimistic Mono", ui-monospace, monospace;
-}
-</style><meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Solitaire Nusantara - Solok Studio</title>
-<style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;font-family:Arial,sans-serif;background:radial-gradient(circle at 50% 30%,#8f0f2b,#5c0719);color:#fff;min-height:100vh;padding:8px 6px 84px}
-h1{font-size:26px;margin:2px 0 0;text-align:center}.sub{text-align:center;opacity:.9;margin-bottom:10px}
-.bar{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
-.pill,.btn{background:#ffffff2b;border:1px solid #ffffff55;border-radius:999px;padding:8px 13px;font-weight:bold}
-.btn{background:#ffd84d;color:#222;border:0;cursor:pointer;font-size:15px}
-#msg{text-align:center;min-height:20px;font-weight:bold;margin:2px 4px 6px;font-size:14px}
-.topbar{display:flex;justify-content:space-between;max-width:760px;margin:2px auto 8px;font-size:19px;padding:0 4px}
-.bottombar{position:fixed;left:0;right:0;bottom:0;background:#00000055;display:flex;justify-content:space-around;padding:8px 0 12px;z-index:50}
-.bottombar button{background:none;border:0;color:#fff;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
-.bottombar .ic{font-size:24px}
-.modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:60}
-.modal .box{background:#fff;color:#222;border-radius:14px;padding:20px;width:85%;max-width:340px;text-align:center}
-.modal button{background:#c8102e;color:#fff;border:0;border-radius:999px;padding:10px 18px;font-weight:bold;margin:6px;cursor:pointer}
-.wastewrap{position:relative;aspect-ratio:.7}
-.count{position:absolute;left:3px;bottom:2px;background:#000a;color:#fff;font-size:12px;padding:1px 5px;border-radius:4px;z-index:5}
-.board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;max-width:760px;margin:auto}
-.slot{aspect-ratio:.7;border:2px dashed #ffffff66;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:30px;color:#ffffff55}
-.col{position:relative;min-height:340px}
-.card{position:absolute;left:0;width:100%;aspect-ratio:.7;background:#fff;border-radius:8px;box-shadow:0 2px 5px #0008;padding:3px;cursor:pointer;overflow:hidden}
-.card.red{color:#d81f35}.card.black{color:#17202a}
-.card .r{font-size:clamp(15px,4.5vw,24px);font-weight:900;line-height:1}
-.card .c{text-align:center;font-size:clamp(24px,7vw,44px);line-height:1.15}
-.card .n{text-align:center;font-size:clamp(7px,2vw,11px);font-weight:900;text-transform:uppercase;line-height:1.05}
-.back{background:repeating-linear-gradient(45deg,#f59e0b 0 6px,#ea580c 6px 12px);border:3px solid #fff;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;font-size:clamp(7px,2vw,11px)}
-.hint{outline:4px solid #ffd84d}.static{position:relative}
-</style></head><body>
-<div class="topbar"><span>Score <b id="score">0</b></span><span id="time">00:00</span><span>Moves <b id="moves">0</b></span></div>
-<div id="msg"></div>
-<div class="board" id="top"></div><div style="height:10px"></div><div class="board" id="tab"></div>
-<div class="bottombar">
-<button onclick="showModal('setModal')"><span class="ic">⚙️</span>Settings</button>
-<button onclick="showTour()"><span class="ic">🏆</span>Tournaments</button>
-<button onclick="newGame()"><span class="ic">➕</span>Game</button>
-<button onclick="hint()"><span class="ic">💡</span>Hint</button>
-<button onclick="undo()"><span class="ic">↩️</span>Undo</button></div>
-<div class="modal" id="setModal"><div class="box"><h3>⚙️ Settings</h3><p>Warna meja</p>
-<button onclick="setTable('merah')">Merah</button><button onclick="setTable('hijau')">Hijau</button>
-<p>Solitaire Nusantara<br>by Solok Studio<br>versi 6</p><button onclick="hideModals()">Tutup</button></div></div>
-<div class="modal" id="tourModal"><div class="box"><h3>🏆 Tournaments</h3><p id="tourText"></p><button onclick="hideModals()">Tutup</button></div></div>
-<script>
-function showModal(id){document.getElementById(id).style.display='flex'}
-function hideModals(){document.querySelectorAll('.modal').forEach(m=>m.style.display='none')}
-function setTable(c){document.body.style.background=c=='hijau'?'radial-gradient(circle at 50% 30%,#0a8a52,#045c37)':'radial-gradient(circle at 50% 30%,#8f0f2b,#5c0719)';hideModals()}
-function showTour(){let b=JSON.parse(localStorage.getItem('sn_best')||'null');
-document.getElementById('tourText').innerHTML=b?('Skor terbaik: <b>'+b.score+'</b><br>Waktu tercepat menang: <b>'+b.time+'</b>'):'Belum ada rekor.<br>Menang dulu satu kali bro!';showModal('tourModal')}
+```html
+<!-- ... existing code ... -->
+    .card.selected {
+      box-shadow: 0 0 0 2.5px #ffe169, 0 6px 16px rgba(255, 225, 105, 0.45) !important;
+    }
 
-const SUITS=['♠','♥','♦','♣'],RED=[false,true,true,false];
-const NAMES={0:{1:['Danau Toba','🏞️'],11:['Jam Gadang','🕰️'],12:['Bromo','🌋'],13:['Prambanan','🛕']},1:{1:['Ulun Danu','⛩️'],11:['Pantai Pink','🏖️'],12:['Pulau Padar','🏝️'],13:['Tanah Lot','🌅']},2:{1:['Borobudur','🛕'],11:['Malioboro','🏮'],12:['Kawah Ijen','💙'],13:['Monas','🗼']},3:{1:['Raja Ampat','🐠'],11:['Tana Toraja','🏠'],12:['Bunaken','🤿'],13:['Komodo','🦎']}};
-let stock,waste,found,tab,score,moves,seconds,timer,history,hintId,flyFrom=null,flyId=null;
-const R=r=>r==1?'A':r==11?'J':r==12?'Q':r==13?'K':r;
-function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-function newGame(){let deck=[];for(let s=0;s<4;s++)for(let r=1;r<=13;r++)deck.push({s,r,up:false,id:s+'-'+r});shuffle(deck);tab=Array.from({length:7},()=>[]);
-for(let c=0;c<7;c++)for(let i=0;i<=c;i++){let card=deck.pop();card.up=i==c;tab[c].push(card)}
-stock=deck;waste=[];found=[[],[],[],[]];score=0;moves=0;seconds=0;history=[];hintId=null;clearInterval(timer);timer=setInterval(()=>{seconds++;if(seconds%10==0)score=Math.max(0,score-2);draw()},1000);msg('');draw()}
-function msg(t){document.getElementById('msg').textContent=t}
-function snap(){history.push(JSON.stringify({stock,waste,found,tab,score,moves}));if(history.length>100)history.shift()}
-function undo(){if(!history.length)return;let x=JSON.parse(history.pop());stock=x.stock;waste=x.waste;found=x.found;tab=x.tab;score=x.score;moves=x.moves;draw()}
-function cardHTML(card,style,click,stat){style=style||'';click=click||'';
-if(!card.up)return '<div class="card back '+(stat?'static':'')+'" style="'+style+'" '+click+'><div>🇮🇩</div><div>NUSANTARA</div></div>';
-let info=NAMES[card.s][card.r],center=info?info[1]:SUITS[card.s],name=info?info[0]:'';
-return '<div id="c-'+card.id+'" class="card '+(RED[card.s]?'red':'black')+' '+(stat?'static':'')+' '+(hintId==card.id?'hint':'')+'" style="'+style+'" '+click+'><div class="r">'+R(card.r)+SUITS[card.s]+'</div><div class="c">'+center+'</div><div class="n">'+name+'</div></div>'}
+    /* Layer Animasi Ghost Card (FLIP / Flying) */
+    #anim-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9500;
+      overflow: hidden;
+    }
 
-function captureFly(id){let el=document.getElementById('c-'+id);if(el){flyFrom=el.getBoundingClientRect();flyId=id}}
-function runFly(){if(!flyFrom||!flyId)return;let el=document.getElementById('c-'+flyId);let from=flyFrom;flyFrom=null;flyId=null;
-if(!el)return;let to=el.getBoundingClientRect();let dx=from.left-to.left,dy=from.top-to.top;
-if(!dx&&!dy)return;el.style.transition='none';el.style.transform='translate('+dx+'px,'+dy+'px)';el.style.zIndex=99;
-requestAnimationFrame(function(){requestAnimationFrame(function(){
-el.style.transition='transform .22s ease-out';el.style.transform='translate(0,0)';
-setTimeout(function(){el.style.transition='';el.style.transform=''},240)})})}
-function draw(){document.getElementById('score').textContent=score;document.getElementById('moves').textContent=moves;
-document.getElementById('time').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
-let top='';
-for(let s=0;s<4;s++)top+=found[s].length?cardHTML(found[s][found[s].length-1],'','',true):'<div class="slot">A</div>';
-top+='<div class="wastewrap">';let fan=waste.slice(-3);
-fan.forEach(function(card,i){let last=i==fan.length-1;top+=cardHTML(card,'left:'+(i*22)+'px;z-index:'+i,last?'onclick="tapWaste()"':'',false)});
-top+='</div><div></div>';
-top+=stock.length?'<div class="wastewrap" onclick="drawStock()">'+cardHTML({up:false},'','',true)+'<span class="count">'+stock.length+'</span></div>':'<div class="slot" onclick="recycle()">↻</div>';
-document.getElementById('top').innerHTML=top;let h='';
-tab.forEach(function(col,c){h+='<div class="col">';if(!col.length)h+='<div class="slot"></div>';let y=0;
-col.forEach(function(card,i){h+=cardHTML(card,'top:'+y+'px;z-index:'+i,'onclick="tapTab('+c+','+i+')"');y+=card.up?30:15});h+='</div>'});
-document.getElementById('tab').innerHTML=h;runFly()}
-function canFound(card){let f=found[card.s];return card.r==(f.length?f[f.length-1].r+1:1)}
-function canTab(card,col){if(!col.length)return card.r==13;let t=col[col.length-1];return t.up&&RED[t.s]!=RED[card.s]&&card.r==t.r-1}
-function validSeq(col,i){for(let k=i;k<col.length;k++){if(!col[k].up)return false;if(k>i&&(RED[col[k].s]==RED[col[k-1].s]||col[k].r!=col[k-1].r-1))return false}return true}
-function afterMove(revealCol){moves++;hintId=null;
-if(revealCol!==null&&tab[revealCol].length&&!tab[revealCol][tab[revealCol].length-1].up){tab[revealCol][tab[revealCol].length-1].up=true;score+=5;msg('Kartu baru kebuka! +5')}
-if(found.flat().length==52){clearInterval(timer);let bonus=Math.floor(700000/Math.max(seconds,1));score+=bonus;msg('🎉 MENANG! Bonus waktu +'+bonus);let bb=JSON.parse(localStorage.getItem('sn_best')||'null');let tt=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');if(!bb||score>bb.score)localStorage.setItem('sn_best',JSON.stringify({score:score,time:tt}))}draw()}
-function tryMove(cards,remove,revealCol,isWaste){let card=cards[0];
-for(let c=0;c<7;c++){if(c===revealCol)continue;
-if(canTab(card,tab[c])&&revealCol!==null&&tab[revealCol].length>cards.length&&!tab[revealCol][tab[revealCol].length-cards.length-1].up){snap();remove();tab[c].push.apply(tab[c],cards);score+=5;afterMove(revealCol);return true}}
-if(cards.length==1&&canFound(card)){snap();remove();found[card.s].push(card);score+=15;afterMove(revealCol);return true}
-for(let c=0;c<7;c++){if(c===revealCol)continue;
-if(canTab(card,tab[c])&&!(tab[c].length==0&&revealCol!==null&&tab[revealCol].length==cards.length)){snap();remove();tab[c].push.apply(tab[c],cards);if(isWaste)score+=5;afterMove(revealCol);return true}}
-if(cards.length==1&&canFound(card)){snap();remove();found[card.s].push(card);score+=15;afterMove(revealCol);return true}return false}
-function tapTab(c,i){captureFly(tab[c][i].id);let col=tab[c];if(!validSeq(col,i)){msg('Kartu itu belum bisa dipindah.');return}let cards=col.slice(i);
-if(!tryMove(cards,function(){tab[c].splice(i)},c,false))msg('Nggak ada tempat buat kartu itu. Tap tumpukan NUSANTARA.')}
-function tapWaste(){if(!waste.length)return;let card=waste[waste.length-1];captureFly(card.id);
-if(!tryMove([card],function(){waste.pop()},null,true))msg('Kartu itu nggak ada tempatnya. Tap tumpukan lagi.')}
-function drawStock(){if(!stock.length)return;let st=document.querySelector('#top .wastewrap:last-child');if(st)flyFrom=st.getBoundingClientRect();snap();let c=stock.pop();flyId=c.id;c.up=true;waste.push(c);moves++;hintId=null;draw()}
-function recycle(){if(stock.length||!waste.length)return;snap();stock=waste.reverse().map(function(c){return{s:c.s,r:c.r,up:false,id:c.id}});waste=[];moves++;score=Math.max(0,score-20);draw()}
-function findHint(){if(waste.length){let c=waste[waste.length-1];if(canFound(c)||tab.some(function(col){return canTab(c,col)}))return c.id}
-for(let a=0;a<7;a++)for(let i=0;i<tab[a].length;i++)if(validSeq(tab[a],i)){let card=tab[a][i];
-if(i==tab[a].length-1&&canFound(card))return card.id;
-if(tab.some(function(d,di){return di!==a&&canTab(card,d)}))return card.id}return null}
-function hint(){hintId=findHint();msg(hintId?'Kartu yang menyala kuning, tap itu.':'Nggak ada jalan, tap tumpukan NUSANTARA.');draw()}
-function autoFinish(){let moved=true,guard=0;
-while(moved&&guard++<60){moved=false;
-if(waste.length&&canFound(waste[waste.length-1])){snap();found[waste[waste.length-1].s].push(waste.pop());score+=15;moves++;moved=true;continue}
-for(let c=0;c<7;c++){let col=tab[c];if(col.length&&col[col.length-1].up&&canFound(col[col.length-1])){snap();let card=col.pop();found[card.s].push(card);score+=15;moves++;
-if(col.length&&!col[col.length-1].up){col[col.length-1].up=true;score+=5}moved=true;break}}}
-if(found.flat().length==52)afterMove(null);else draw()}
-newGame();
-</script><script>(function(){var loc=location.href.replace(/#.*$/,"");var ATTR_NAMES=["data-product-id","data-productid","data-product_id","product-id","productid","product_id","data-source-entity-id","source-entity-id","source_entity_id","data-product","data-metadata","data-meta"];var DATASET_KEYS=["productId","productid","product_id","sourceEntityId","sourceentityid","source_entity_id","product","metadata","meta"];function readProductId(value){if(typeof value!=="string"||value.length===0)return null;if(/^[0-9]{6,}$/.test(value))return value;var match=value.match(/(?:product(?:_|-)?id|source(?:_|-)?entity(?:_|-)?id)["'=:\s]+([0-9]{6,})/i);return match?match[1]:null}function extractProductId(start){for(var node=start;node&&node!==document.body;node=node.parentElement){for(var i=0;i<ATTR_NAMES.length;i++){var attrValue=node.getAttribute&&node.getAttribute(ATTR_NAMES[i]);var attrProductId=readProductId(attrValue);if(attrProductId)return attrProductId}var dataset=node.dataset||null;if(dataset){for(var j=0;j<DATASET_KEYS.length;j++){var dataValue=dataset[DATASET_KEYS[j]];var dataProductId=readProductId(dataValue);if(dataProductId)return dataProductId}}}return null}function isInlineMediaSlotElement(node){return !!(node&&node.getAttribute&&node.getAttribute("data-clippy-inline-media-slot")!==null)}function findInlineMediaSlot(start){for(var node=start;node&&node!==document.body;node=node.parentElement){if(isInlineMediaSlotElement(node))return node}return null}function readInlineMediaUrl(node){if(!node)return null;return node.getAttribute&&((node.getAttribute("data-clippy-inline-media-url")||node.getAttribute("data-url")||node.getAttribute("data_url")))||node.href||null}function stripHash(url){return String(url).replace(/#.*$/,"")}function urlsMatch(a,b){if(!a||!b)return false;try{return stripHash(new URL(a,loc).href)===stripHash(new URL(b,loc).href)}catch(_){return stripHash(a)===stripHash(b)}}function isFirstPartyReelUrl(value){try{var url=new URL(value,loc);if(url.protocol!=="https:")return false;var host=url.hostname.toLowerCase();var supported=host==="instagram.com"||host.endsWith(".instagram.com")||host==="facebook.com"||host.endsWith(".facebook.com");return supported&&/\/reels?\//i.test(url.pathname)}catch(_){return false}}function isInlineMediaUrlClick(node,href){var slot=findInlineMediaSlot(node);if(!slot)return false;var slotUrl=readInlineMediaUrl(slot);if(slotUrl)return urlsMatch(href,slotUrl);return isFirstPartyReelUrl(href)}function findDataHref(start){for(var node=start;node&&node!==document.body;node=node.parentElement){if(node.getAttribute){var href=node.getAttribute("data-href")||node.getAttribute("data-url");if(href)return{href:href,node:node}}}return null}var nativeOpen=window.open;window.open=function(url){if(parent!==window&&typeof url==="string"&&/^https?:\/\//.test(url)){if(navigator.userActivation&&navigator.userActivation.isActive)parent.postMessage({type:"ecto:usercontent-link-click",href:url},"*");return null}return nativeOpen?nativeOpen.apply(window,arguments):null};document.addEventListener("click",function(e){var target=e.target instanceof Element?e.target:null;if(!target)return;if(parent===window)return;var a=target.closest?target.closest("a[href]"):null;if(a&&a.href&&/^https?:\/\//.test(a.href)&&a.href.replace(/#.*$/,"")!==loc){if(isInlineMediaUrlClick(a,a.href))return;var productId=extractProductId(target)||extractProductId(a);if(productId){e.preventDefault();parent.postMessage({type:"ecto-artifact-link-click",productId:productId},"*");return}e.preventDefault();parent.postMessage({type:"ecto:usercontent-link-click",href:a.href},"*");return}var dataHref=findDataHref(target);if(dataHref&&/^https?:\/\//.test(dataHref.href)&&dataHref.href.replace(/#.*$/,"")!==loc){if(isInlineMediaUrlClick(dataHref.node,dataHref.href))return;e.preventDefault();parent.postMessage({type:"ecto:usercontent-link-click",href:dataHref.href},"*")}},true)})();</script><script>(function(){var FOCUS_TYPE="ecto:artifact-focus-request";var CLOSE_TYPE="ecto:artifact-close-request";function focusArtifactDocument(){var body=document.body;if(!body)return;try{window.focus();}catch(e){}if(!body.hasAttribute("tabindex"))body.setAttribute("tabindex","-1");try{body.focus({preventScroll:true});}catch(e){try{body.focus();}catch(e2){}}}window.addEventListener("message",function(event){if(event.source!==window.parent)return;var data=event.data;if(!data||typeof data!=="object"||data.type!==FOCUS_TYPE)return;if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",focusArtifactDocument,{once:true});return;}focusArtifactDocument();});window.addEventListener("keydown",function(event){if(event.key!=="Escape")return;window.setTimeout(function(){if(event.defaultPrevented)return;window.parent.postMessage({type:CLOSE_TYPE},"*");},0);});})();</script></body></html>
+    .card.flying-ghost {
+      position: fixed !important;
+      margin: 0 !important;
+      pointer-events: none !important;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+      will-change: transform;
+      transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+    }
+
+    /* Animasi balik kartu (flip) saat kartu tertutup di tableau terbuka */
+    @keyframes cardFlipReveal {
+      0% { transform: scaleX(0.08); filter: brightness(0.75); }
+      55% { transform: scaleX(1.06); filter: brightness(1.08); }
+      100% { transform: scaleX(1); filter: brightness(1); }
+    }
+
+    .card.flip-reveal {
+      animation: cardFlipReveal 280ms cubic-bezier(0.22, 1, 0.36, 1);
+      transform-origin: center center;
+    }
+
+    /* Efek Sorotan Hint */
+    .hint-glow {
+<!-- ... existing code ... -->
+    <!-- Canvas Confetti -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- Layer Animasi Kartu Melayang -->
+    <div id="anim-layer"></div>
+
+    <!-- Modal Settings -->
+    <div class="modal-overlay" id="modal-settings">
+<!-- ... existing code ... -->
+      const elUndoBtn = document.getElementById('btn-undo');
+      const elToast = document.getElementById('toast');
+      const modalSettings = document.getElementById('modal-settings');
+      const modalWin = document.getElementById('modal-win');
+      const animLayer = document.getElementById('anim-layer');
+
+      // --- Sistem Animasi Kartu (FLIP / Ghost Layer) ---
+      let flippedCardIds = new Set();
+
+      function clearAnimLayer() {
+        animLayer.innerHTML = '';
+      }
+
+      /**
+       * Mencatat posisi layar (DOMRect) semua kartu yang sedang tampil.
+       */
+      function captureCardRects() {
+        const rects = {};
+        document.querySelectorAll('.card[data-card-id]').forEach(el => {
+          const id = el.dataset.cardId;
+          if (id && id !== 'stock-top') {
+            rects[id] = el.getBoundingClientRect();
+          }
+        });
+        // Tambahkan fallback posisi untuk stock slot & waste slot
+        rects.__stock = elStockSlot.getBoundingClientRect();
+        rects.__waste = elWasteSlot.getBoundingClientRect();
+        return rects;
+      }
+
+      /**
+       * Menganimasikan kartu yang berpindah posisi dari prevRects ke posisi barunya di DOM.
+       */
+      function animateCardsFrom(prevRects, options = {}) {
+        const {
+          duration = 250,
+          stagger = 0,
+          onlyIds = null,
+          sourceFallback = null
+        } = options;
+
+        const nowEls = document.querySelectorAll('.card[data-card-id]');
+        let delayIdx = 0;
+
+        nowEls.forEach(targetEl => {
+          const id = targetEl.dataset.cardId;
+          if (!id || id === 'stock-top') return;
+          if (onlyIds && !onlyIds.has(id)) return;
+
+          const startRect = prevRects[id] || sourceFallback;
+          if (!startRect) return;
+
+          const endRect = targetEl.getBoundingClientRect();
+          const dx = startRect.left - endRect.left;
+          const dy = startRect.top - endRect.top;
+
+          // Abaikan jika hampir tidak bergerak
+          if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+
+          const ghost = targetEl.cloneNode(true);
+          ghost.classList.remove('hint-glow', 'selected', 'flip-reveal', 'dragging');
+          ghost.classList.add('flying-ghost');
+          ghost.style.left = `${endRect.left}px`;
+          ghost.style.top = `${endRect.top}px`;
+          ghost.style.width = `${endRect.width}px`;
+          ghost.style.height = `${endRect.height}px`;
+          ghost.style.zIndex = 9500 + delayIdx;
+          ghost.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.03)`;
+          ghost.style.transition = `transform ${duration}ms cubic-bezier(0.22, 1, 0.36, 1) ${delayIdx * stagger}ms`;
+
+          // Sembunyikan elemen asli sementara sampai ghost mendarat
+          const prevOpacity = targetEl.style.opacity;
+          targetEl.style.opacity = '0';
+          animLayer.appendChild(ghost);
+
+          // Force reflow agar transisi CSS berjalan mulus
+          void ghost.offsetWidth;
+          ghost.style.transform = 'translate3d(0, 0, 0) scale(1)';
+
+          const totalWait = duration + delayIdx * stagger + 30;
+          delayIdx++;
+
+          setTimeout(() => {
+            targetEl.style.opacity = prevOpacity;
+            ghost.remove();
+          }, totalWait);
+        });
+      }
+
+      // Inisialisasi tema & pengaturan
+      applyTheme(currentTheme);
+      updateDrawButtons();
+<!-- ... existing code ... -->
+      function newGame() {
+        stopTimer();
+        stopConfetti();
+        clearAnimLayer();
+        flippedCardIds.clear();
+        modalWin.classList.remove('open');
+        historyStack = [];
+        elUndoBtn.disabled = true;
+
+        const deck = createDeck();
+        const tableau = [[], [], [], [], [], [], []];
+
+        for (let col = 0; col < 7; col++) {
+          for (let row = 0; row <= col; row++) {
+            const card = deck.pop();
+            card.faceUp = row === col;
+            tableau[col].push(card);
+          }
+        }
+
+        state = {
+          stock: deck,
+          waste: [],
+          foundations: [[], [], [], []],
+          tableau,
+          score: 0,
+          moves: 0,
+          seconds: 0
+        };
+
+        render();
+        // Animasi pembagian kartu bertahap (staggered deal) dari posisi Stock
+        const stockRect = elStockSlot.getBoundingClientRect();
+        animateCardsFrom({}, {
+          duration: 300,
+          stagger: 16,
+          sourceFallback: stockRect
+        });
+      }
+<!-- ... existing code ... -->
+      // --- Aksi Stock / Waste ---
+      function handleStockClick() {
+        startTimerIfNeeded();
+        pushHistory();
+        clearHints();
+        clearAnimLayer();
+
+        const prevRects = captureCardRects();
+        const movedIds = new Set();
+
+        if (state.stock.length > 0) {
+          const count = Math.min(drawMode, state.stock.length);
+          for (let i = 0; i < count; i++) {
+            const card = state.stock.pop();
+            card.faceUp = true;
+            movedIds.add(card.id);
+            state.waste.push(card);
+          }
+          state.moves++;
+          render();
+          animateCardsFrom(prevRects, {
+            duration: 240,
+            stagger: 40,
+            onlyIds: movedIds,
+            sourceFallback: prevRects.__stock
+          });
+        } else if (state.waste.length > 0) {
+          // Kembalikan waste ke stock
+          while (state.waste.length > 0) {
+            const card = state.waste.pop();
+            card.faceUp = false;
+            state.stock.push(card);
+          }
+          state.score = Math.max(0, state.score - 20);
+          state.moves++;
+          render();
+          // Animasi visual kartu kembali ke Stock
+          const stockRect = elStockSlot.getBoundingClientRect();
+          const wasteRect = prevRects.__waste;
+          const ghost = createCardElement({ id: 'recycle-ghost', faceUp: false }, { zone: 'stock' }, 0);
+          ghost.classList.add('flying-ghost');
+          ghost.style.left = `${stockRect.left}px`;
+          ghost.style.top = `${stockRect.top}px`;
+          ghost.style.width = `${stockRect.width}px`;
+          ghost.style.height = `${stockRect.height}px`;
+          ghost.style.transform = `translate3d(${wasteRect.left - stockRect.left}px, ${wasteRect.top - stockRect.top}px, 0)`;
+          animLayer.appendChild(ghost);
+          void ghost.offsetWidth;
+          ghost.style.transform = 'translate3d(0, 0, 0)';
+          setTimeout(() => ghost.remove(), 270);
+        } else {
+          historyStack.pop();
+          elUndoBtn.disabled = historyStack.length === 0;
+          render();
+        }
+      }
+
+      // --- Pemindahan Kartu ---
+      function executeMove(source, dest, animateOpts = null) {
+        // source: { zone: 'waste'|'foundation'|'tableau', index: number, cardIndex?: number }
+        // dest: { zone: 'foundation'|'tableau', index: number }
+        startTimerIfNeeded();
+        pushHistory();
+        clearHints();
+        clearAnimLayer();
+
+        const prevRects = captureCardRects();
+        let moving = [];
+        flippedCardIds.clear();
+
+        if (source.zone === 'waste') {
+          moving = [state.waste.pop()];
+        } else if (source.zone === 'foundation') {
+          moving = [state.foundations[source.index].pop()];
+        } else if (source.zone === 'tableau') {
+          moving = state.tableau[source.index].splice(source.cardIndex);
+          const remaining = state.tableau[source.index];
+          if (remaining.length > 0 && !remaining[remaining.length - 1].faceUp) {
+            remaining[remaining.length - 1].faceUp = true;
+            flippedCardIds.add(remaining[remaining.length - 1].id);
+            state.score += 5;
+          }
+        }
+
+        if (dest.zone === 'foundation') {
+          state.foundations[dest.index].push(...moving);
+          state.score += 10;
+        } else {
+          state.tableau[dest.index].push(...moving);
+          if (source.zone === 'waste') state.score += 5;
+          if (source.zone === 'foundation') state.score = Math.max(0, state.score - 15);
+        }
+
+        state.moves++;
+        render();
+
+        const movedIds = new Set(moving.map(c => c.id));
+        animateCardsFrom(prevRects, {
+          duration: (animateOpts && animateOpts.duration) || 240,
+          stagger: 0,
+          onlyIds: movedIds,
+          sourceFallback: (animateOpts && animateOpts.fromRect) || null
+        });
+
+        checkWin();
+      }
+<!-- ... existing code ... -->
+      // --- Undo ---
+      function undoMove() {
+        if (historyStack.length === 0) return;
+        clearHints();
+        clearAnimLayer();
+        flippedCardIds.clear();
+
+        const prevRects = captureCardRects();
+        state = historyStack.pop();
+        elUndoBtn.disabled = historyStack.length === 0;
+        render();
+
+        animateCardsFrom(prevRects, {
+          duration: 240,
+          stagger: 0
+        });
+      }
+<!-- ... existing code ... -->
+      function createCardElement(card, source, idxInPile) {
+        const el = document.createElement('div');
+        el.className = `card ${card.faceUp ? (card.color === 'red' ? 'suit-red' : 'suit-black') : 'face-down'}`;
+        if (card.faceUp && flippedCardIds.has(card.id)) {
+          el.classList.add('flip-reveal');
+        }
+        el.dataset.cardId = card.id;
+<!-- ... existing code ... -->
+            // Kembalikan class sebelum hit-test
+            const dropCenterX = ev.clientX - grabOffsetX + rect.width / 2;
+            const dropCenterY = ev.clientY - grabOffsetY + rect.height / 2;
+            const currentDropRect = el.getBoundingClientRect();
+
+            movingEls.forEach(m => {
+              m.classList.remove('dragging');
+              m.style.width = '';
+              m.style.height = '';
+              m.style.left = '';
+              m.style.top = '';
+            });
+
+            const dest = findDropTarget(dropCenterX, dropCenterY, movingCards, source);
+            if (dest) {
+              executeMove(source, dest, { duration: 190, fromRect: currentDropRect });
+            } else {
+              // Animasi snap-back halus ke posisi asal jika target tidak valid
+              const snapRects = {};
+              movingCards.forEach((mc, i) => {
+                snapRects[mc.id] = {
+                  left: currentDropRect.left,
+                  top: currentDropRect.top + (startRects[i].top - startRects[0].top),
+                  width: currentDropRect.width,
+                  height: currentDropRect.height
+                };
+              });
+              render();
+              animateCardsFrom(snapRects, {
+                duration: 220,
+                onlyIds: new Set(movingCards.map(mc => mc.id))
+              });
+            }
+          }
+<!-- ... existing code ... -->
+```
