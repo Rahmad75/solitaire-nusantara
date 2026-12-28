@@ -1,0 +1,1557 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Solitaire Nusantara</title>
+  <style>
+    :root {
+      /* Default Theme: Hijau Zamrud Mega Mendung */
+      --bg-primary: #0f4c3a;
+      --bg-secondary: #082d22;
+      --bg-pattern: rgba(212, 175, 55, 0.08);
+      --gold: #d4af37;
+      --gold-light: #f3e5ab;
+      --gold-dim: rgba(212, 175, 55, 0.45);
+      --surface-bar: rgba(6, 28, 21, 0.88);
+      --text-main: #fdfbf7;
+      --text-muted: #c8d6d0;
+      --slot-bg: rgba(0, 0, 0, 0.22);
+      --card-back-main: #8b1e1e;
+      --card-back-accent: #d4af37;
+
+      /* Ukuran responsif kartu */
+      --gap: clamp(4px, 1.4vw, 10px);
+      --pad: clamp(6px, 2vw, 14px);
+      --card-w: min(13.1vw, 76px);
+      --card-h: calc(var(--card-w) * 1.42);
+      --radius: clamp(5px, 1.3vw, 9px);
+    }
+
+    /* Tema 2: Merah Marun Songket */
+    [data-theme="songket"] {
+      --bg-primary: #5e1118;
+      --bg-secondary: #34080c;
+      --bg-pattern: rgba(235, 195, 95, 0.09);
+      --surface-bar: rgba(38, 6, 10, 0.9);
+      --text-muted: #e6c9cc;
+      --card-back-main: #1b3b36;
+    }
+
+    /* Tema 3: Biru Indigo */
+    [data-theme="indigo"] {
+      --bg-primary: #162b4d;
+      --bg-secondary: #0b1629;
+      --bg-pattern: rgba(212, 175, 55, 0.08);
+      --surface-bar: rgba(8, 17, 33, 0.9);
+      --text-muted: #b9c9e0;
+      --card-back-main: #7a2626;
+    }
+
+    /* Tema 4: Hitam Matte Keraton */
+    [data-theme="keraton"] {
+      --bg-primary: #222326;
+      --bg-secondary: #121214;
+      --bg-pattern: rgba(212, 175, 55, 0.09);
+      --surface-bar: rgba(12, 12, 14, 0.92);
+      --text-muted: #c2c4c9;
+      --card-back-main: #5c1919;
+    }
+
+    /* Tema 5: Cokelat Sogan */
+    [data-theme="sogan"] {
+      --bg-primary: #4e3422;
+      --bg-secondary: #2b1b11;
+      --bg-pattern: rgba(243, 210, 122, 0.09);
+      --surface-bar: rgba(32, 20, 12, 0.9);
+      --text-muted: #dfd0c4;
+      --card-back-main: #1f3d2e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      color: var(--text-main);
+      background-color: var(--bg-secondary);
+    }
+
+    body {
+      background-image:
+        radial-gradient(circle at 50% 25%, var(--bg-primary) 0%, var(--bg-secondary) 85%),
+        radial-gradient(var(--bg-pattern) 2px, transparent 2px),
+        radial-gradient(var(--bg-pattern) 1.5px, transparent 1.5px);
+      background-size: 100% 100%, 34px 34px, 34px 34px;
+      background-position: 0 0, 0 0, 17px 17px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 620px;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Header Stats */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px var(--pad) 8px;
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0));
+      border-bottom: 1px solid rgba(212, 175, 55, 0.22);
+      font-size: clamp(13px, 3.4vw, 15px);
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      flex-shrink: 0;
+    }
+
+    .stat-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .stat-label {
+      color: var(--gold-light);
+      font-weight: 600;
+      font-size: 0.88em;
+    }
+
+    .stat-val {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Board Area */
+    .board {
+      flex: 1;
+      padding: 12px var(--pad) 8px;
+      display: flex;
+      flex-direction: column;
+      gap: clamp(10px, 2.5vh, 18px);
+      overflow-y: auto;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    .top-row {
+      display: grid;
+      grid-template-columns: repeat(7, var(--card-w));
+      justify-content: space-between;
+      gap: var(--gap);
+    }
+
+    .tableau-row {
+      display: grid;
+      grid-template-columns: repeat(7, var(--card-w));
+      justify-content: space-between;
+      gap: var(--gap);
+      flex: 1;
+      min-height: 260px;
+    }
+
+    /* Slots (Foundation, Stock, Waste, Empty Tableau) */
+    .slot {
+      width: var(--card-w);
+      height: var(--card-h);
+      border-radius: var(--radius);
+      background: var(--slot-bg);
+      border: 1.5px solid var(--gold-dim);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Ukiran tipis pojok slot Foundation */
+    .slot.foundation::before {
+      content: '';
+      position: absolute;
+      inset: 3px;
+      border-radius: calc(var(--radius) - 2px);
+      border: 1px dashed rgba(212, 175, 55, 0.35);
+      pointer-events: none;
+    }
+
+    .slot-label {
+      font-size: clamp(20px, 5.2vw, 30px);
+      font-weight: 700;
+      color: rgba(243, 229, 171, 0.38);
+      font-family: Georgia, serif;
+      pointer-events: none;
+    }
+
+    .stock-badge {
+      position: absolute;
+      bottom: 3px;
+      left: 3px;
+      background: rgba(0, 0, 0, 0.78);
+      color: var(--gold-light);
+      border: 1px solid rgba(212, 175, 55, 0.6);
+      font-size: clamp(9px, 2.3vw, 11px);
+      font-weight: 700;
+      padding: 1px 4px;
+      border-radius: 4px;
+      line-height: 1.1;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    .stock-empty-icon {
+      font-size: clamp(20px, 5vw, 28px);
+      color: rgba(243, 229, 171, 0.55);
+      pointer-events: none;
+    }
+
+    .pile {
+      position: relative;
+      width: var(--card-w);
+      height: 100%;
+    }
+
+    .pile .empty-base {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: var(--card-w);
+      height: var(--card-h);
+      border-radius: var(--radius);
+      border: 1.5px solid rgba(212, 175, 55, 0.25);
+      background: rgba(0, 0, 0, 0.14);
+    }
+
+    /* Kartu */
+    .card {
+      width: var(--card-w);
+      height: var(--card-h);
+      border-radius: var(--radius);
+      background: #fdfcf8;
+      border: 1px solid rgba(0, 0, 0, 0.22);
+      position: absolute;
+      left: 0;
+      top: 0;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: clamp(2px, 0.7vw, 4px);
+      cursor: pointer;
+      touch-action: none;
+      transition: box-shadow 150ms ease;
+    }
+
+    .card.suit-red {
+      color: #c62828;
+    }
+
+    .card.suit-black {
+      color: #1c1d21;
+    }
+
+    /* Bagian Belakang Kartu - Motif Batik Kawung Nusantara */
+    .card.face-down {
+      background-color: var(--card-back-main);
+      border: 2px solid #f7f1de;
+      background-image:
+        radial-gradient(circle at 0% 50%, transparent 18%, var(--card-back-accent) 19%, var(--card-back-accent) 24%, transparent 25%),
+        radial-gradient(circle at 100% 50%, transparent 18%, var(--card-back-accent) 19%, var(--card-back-accent) 24%, transparent 25%),
+        radial-gradient(circle at 50% 0%, transparent 18%, var(--card-back-accent) 19%, var(--card-back-accent) 24%, transparent 25%),
+        radial-gradient(circle at 50% 100%, transparent 18%, var(--card-back-accent) 19%, var(--card-back-accent) 24%, transparent 25%),
+        radial-gradient(circle at 50% 50%, rgba(243, 229, 171, 0.32) 0%, rgba(243, 229, 171, 0.32) 16%, transparent 17%);
+      background-size: 18px 18px;
+      cursor: default;
+    }
+
+    .card.face-down::after {
+      content: '';
+      position: absolute;
+      inset: 3px;
+      border-radius: calc(var(--radius) - 3px);
+      border: 1px solid rgba(243, 229, 171, 0.55);
+      pointer-events: none;
+    }
+
+    /* Isi Kartu Terbuka */
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      line-height: 1;
+      font-weight: 800;
+      font-size: clamp(12px, 3.1vw, 17px);
+      padding: 0 1px;
+    }
+
+    .card-top .suit-sm {
+      font-size: 0.92em;
+    }
+
+    .card-center {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      line-height: 1;
+    }
+
+    .suit-lg {
+      font-size: clamp(22px, 6.4vw, 38px);
+      opacity: 0.94;
+    }
+
+    /* Bingkai Emas Kartu Kerajaan (J / Q / K) */
+    .royal-frame {
+      width: 92%;
+      height: 90%;
+      border: 1.5px solid var(--gold);
+      border-radius: 5px;
+      background: linear-gradient(145deg, rgba(212, 175, 55, 0.14), rgba(255, 255, 255, 0.85), rgba(212, 175, 55, 0.18));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      box-shadow: inset 0 0 6px rgba(212, 175, 55, 0.35);
+    }
+
+    .royal-crown {
+      font-size: clamp(12px, 3.2vw, 18px);
+      line-height: 1;
+    }
+
+    .royal-rank {
+      font-family: Georgia, serif;
+      font-weight: 900;
+      font-size: clamp(15px, 4.2vw, 24px);
+      line-height: 1;
+    }
+
+    .card.dragging {
+      position: fixed !important;
+      z-index: 9000 !important;
+      box-shadow: 0 14px 28px rgba(0, 0, 0, 0.5) !important;
+      transform: scale(1.04);
+      pointer-events: none;
+    }
+
+    /* Layer Animasi Ghost Card (FLIP / Flying) */
+    #anim-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9500;
+      overflow: hidden;
+    }
+
+    .card.flying-ghost {
+      position: fixed !important;
+      margin: 0 !important;
+      pointer-events: none !important;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+      will-change: transform;
+    }
+
+    /* Animasi balik kartu (flip) saat kartu tertutup terbuka */
+    @keyframes cardFlipReveal {
+      0% { transform: scaleX(0.08); filter: brightness(0.75); }
+      55% { transform: scaleX(1.06); filter: brightness(1.08); }
+      100% { transform: scaleX(1); filter: brightness(1); }
+    }
+
+    .card.flip-reveal {
+      animation: cardFlipReveal 280ms cubic-bezier(0.22, 1, 0.36, 1);
+      transform-origin: center center;
+    }
+
+    /* Sorotan Hint */
+    @keyframes hintPulse {
+      0%, 100% { box-shadow: 0 0 0 2.5px #ffe169, 0 0 12px rgba(255, 225, 105, 0.75); }
+      50% { box-shadow: 0 0 0 4px #ffd000, 0 0 22px rgba(255, 208, 0, 0.95); }
+    }
+
+    .hint-glow {
+      animation: hintPulse 0.9s ease-in-out infinite;
+      z-index: 80 !important;
+    }
+
+    /* Bottom Navigation Bar */
+    .bottom-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      background: var(--surface-bar);
+      border-top: 1px solid var(--gold-dim);
+      padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+      flex-shrink: 0;
+      backdrop-filter: blur(8px);
+    }
+
+    .nav-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 6px 4px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 140ms ease, transform 100ms ease, opacity 140ms ease;
+    }
+
+    .nav-btn:active {
+      background: rgba(212, 175, 55, 0.18);
+      transform: scale(0.95);
+    }
+
+    .nav-btn:disabled {
+      opacity: 0.35;
+      pointer-events: none;
+    }
+
+    .nav-icon {
+      font-size: 20px;
+      line-height: 1;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 76px;
+      left: 50%;
+      transform: translateX(-50%) translateY(14px);
+      background: rgba(12, 14, 18, 0.92);
+      color: var(--gold-light);
+      border: 1px solid var(--gold-dim);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 220ms ease, transform 220ms ease;
+      z-index: 9800;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 9900;
+      backdrop-filter: blur(3px);
+    }
+
+    .modal-overlay.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 340px;
+      background: #1a1f24;
+      color: #fdfbf7;
+      border: 1.5px solid var(--gold);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal-title {
+      font-family: Georgia, serif;
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--gold-light);
+      margin-bottom: 14px;
+      text-align: center;
+    }
+
+    .setting-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: #b8c2c7;
+      margin: 12px 0 8px;
+    }
+
+    .theme-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 7px;
+    }
+
+    .theme-option {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.05);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .theme-option.active {
+      border-color: var(--gold);
+      background: rgba(212, 175, 55, 0.18);
+    }
+
+    .theme-swatch {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1.5px solid var(--gold-light);
+      flex-shrink: 0;
+    }
+
+    .draw-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .draw-btn {
+      padding: 9px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .draw-btn.active {
+      border-color: var(--gold);
+      background: rgba(212, 175, 55, 0.24);
+      color: var(--gold-light);
+    }
+
+    .modal-btn {
+      width: 100%;
+      margin-top: 16px;
+      padding: 10px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #d4af37, #b88b1e);
+      color: #1a1304;
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .win-stats {
+      display: flex;
+      justify-content: space-around;
+      margin: 12px 0;
+      padding: 10px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      text-align: center;
+      font-size: 13px;
+    }
+
+    .win-stats strong {
+      display: block;
+      font-size: 18px;
+      color: var(--gold-light);
+    }
+
+    /* Confetti Canvas */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 9600;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Stats Bar -->
+    <header class="top-bar">
+      <div class="stat-group">
+        <span class="stat-label">Skor</span>
+        <span class="stat-val" id="stat-score">0</span>
+      </div>
+      <div class="stat-group">
+        <span class="stat-val" id="stat-timer">00:00</span>
+      </div>
+      <div class="stat-group">
+        <span class="stat-label">Langkah</span>
+        <span class="stat-val" id="stat-moves">0</span>
+      </div>
+    </header>
+
+    <!-- Game Board -->
+    <main class="board" id="board">
+      <!-- Baris Atas: 4 Foundation, Waste, Stock -->
+      <section class="top-row">
+        <div class="slot foundation" data-zone="foundation" data-index="0"><span class="slot-label">A</span></div>
+        <div class="slot foundation" data-zone="foundation" data-index="1"><span class="slot-label">A</span></div>
+        <div class="slot foundation" data-zone="foundation" data-index="2"><span class="slot-label">A</span></div>
+        <div class="slot foundation" data-zone="foundation" data-index="3"><span class="slot-label">A</span></div>
+        <div style="width: var(--card-w);"></div>
+        <div class="slot" id="waste-slot" data-zone="waste"></div>
+        <div class="slot" id="stock-slot" data-zone="stock"></div>
+      </section>
+
+      <!-- Baris Tableau: 7 Kolom -->
+      <section class="tableau-row" id="tableau-row">
+        <div class="pile" data-zone="tableau" data-index="0"></div>
+        <div class="pile" data-zone="tableau" data-index="1"></div>
+        <div class="pile" data-zone="tableau" data-index="2"></div>
+        <div class="pile" data-zone="tableau" data-index="3"></div>
+        <div class="pile" data-zone="tableau" data-index="4"></div>
+        <div class="pile" data-zone="tableau" data-index="5"></div>
+        <div class="pile" data-zone="tableau" data-index="6"></div>
+      </section>
+    </main>
+
+    <!-- Bottom Bar -->
+    <nav class="bottom-bar">
+      <button class="nav-btn" id="btn-settings" type="button">
+        <span class="nav-icon">⚙️</span>
+        <span>Settings</span>
+      </button>
+      <button class="nav-btn" id="btn-new" type="button">
+        <span class="nav-icon">➕</span>
+        <span>Game</span>
+      </button>
+      <button class="nav-btn" id="btn-hint" type="button">
+        <span class="nav-icon">💡</span>
+        <span>Hint</span>
+      </button>
+      <button class="nav-btn" id="btn-undo" type="button" disabled>
+        <span class="nav-icon">↩️</span>
+        <span>Undo</span>
+      </button>
+    </nav>
+
+    <!-- Canvas Confetti -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- Layer Animasi Kartu Melayang -->
+    <div id="anim-layer"></div>
+
+    <!-- Modal Settings -->
+    <div class="modal-overlay" id="modal-settings">
+      <div class="modal-card">
+        <h2 class="modal-title">Pengaturan Nusantara</h2>
+
+        <div class="setting-label">Tema Latar Belakang</div>
+        <div class="theme-grid" id="theme-list">
+          <button class="theme-option" data-theme="emerald" type="button">
+            <span class="theme-swatch" style="background:#0f4c3a"></span>
+            Hijau Zamrud Mega Mendung
+          </button>
+          <button class="theme-option" data-theme="songket" type="button">
+            <span class="theme-swatch" style="background:#5e1118"></span>
+            Merah Marun Songket
+          </button>
+          <button class="theme-option" data-theme="indigo" type="button">
+            <span class="theme-swatch" style="background:#162b4d"></span>
+            Biru Indigo
+          </button>
+          <button class="theme-option" data-theme="keraton" type="button">
+            <span class="theme-swatch" style="background:#222326"></span>
+            Hitam Matte Keraton
+          </button>
+          <button class="theme-option" data-theme="sogan" type="button">
+            <span class="theme-swatch" style="background:#4e3422"></span>
+            Cokelat Sogan
+          </button>
+        </div>
+
+        <div class="setting-label">Mode Tarik Kartu</div>
+        <div class="draw-toggle">
+          <button class="draw-btn" data-draw="1" type="button">Draw 1</button>
+          <button class="draw-btn" data-draw="3" type="button">Draw 3</button>
+        </div>
+
+        <button class="modal-btn" id="btn-close-settings" type="button">Tutup</button>
+      </div>
+    </div>
+
+    <!-- Modal Menang -->
+    <div class="modal-overlay" id="modal-win">
+      <div class="modal-card" style="text-align:center;">
+        <h2 class="modal-title">Selamat! Kamu Menang</h2>
+        <div class="win-stats">
+          <div><strong id="win-score">0</strong>Skor</div>
+          <div><strong id="win-time">00:00</strong>Waktu</div>
+          <div><strong id="win-moves">0</strong>Langkah</div>
+        </div>
+        <button class="modal-btn" id="btn-play-again" type="button">Main Lagi</button>
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <script>
+    (() => {
+      const SUITS = [
+        { key: 'H', sym: '♥', color: 'red' },
+        { key: 'D', sym: '♦', color: 'red' },
+        { key: 'C', sym: '♣', color: 'black' },
+        { key: 'S', sym: '♠', color: 'black' }
+      ];
+      const RANK_LABELS = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+      const STORAGE_THEME = 'solitaire_nusantara_theme';
+      const STORAGE_DRAW = 'solitaire_nusantara_draw';
+
+      // Elemen DOM
+      const elScore = document.getElementById('stat-score');
+      const elTimer = document.getElementById('stat-timer');
+      const elMoves = document.getElementById('stat-moves');
+      const elStockSlot = document.getElementById('stock-slot');
+      const elWasteSlot = document.getElementById('waste-slot');
+      const elFoundations = Array.from(document.querySelectorAll('.slot.foundation'));
+      const elTableauPiles = Array.from(document.querySelectorAll('#tableau-row .pile'));
+      const elUndoBtn = document.getElementById('btn-undo');
+      const elToast = document.getElementById('toast');
+      const modalSettings = document.getElementById('modal-settings');
+      const modalWin = document.getElementById('modal-win');
+      const animLayer = document.getElementById('anim-layer');
+
+      // State Game
+      let currentTheme = localStorage.getItem(STORAGE_THEME) || 'emerald';
+      let drawMode = parseInt(localStorage.getItem(STORAGE_DRAW) || '1', 10) === 3 ? 3 : 1;
+      let state = null;
+      let historyStack = [];
+      let timerId = null;
+      let timerStarted = false;
+      let toastTimer = null;
+      let flippedCardIds = new Set();
+      let confettiAnimId = null;
+
+      // --- Utility & Theme ---
+      function applyTheme(theme) {
+        currentTheme = theme;
+        if (theme === 'emerald') {
+          document.documentElement.removeAttribute('data-theme');
+        } else {
+          document.documentElement.setAttribute('data-theme', theme);
+        }
+        localStorage.setItem(STORAGE_THEME, theme);
+        document.querySelectorAll('.theme-option').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.theme === theme);
+        });
+      }
+
+      function updateDrawButtons() {
+        document.querySelectorAll('.draw-btn').forEach(btn => {
+          btn.classList.toggle('active', parseInt(btn.dataset.draw, 10) === drawMode);
+        });
+      }
+
+      function showToast(msg) {
+        elToast.textContent = msg;
+        elToast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => elToast.classList.remove('show'), 2100);
+      }
+
+      function formatTime(sec) {
+        const m = String(Math.floor(sec / 60)).padStart(2, '0');
+        const s = String(sec % 60).padStart(2, '0');
+        return `${m}:${s}`;
+      }
+
+      function startTimerIfNeeded() {
+        if (timerStarted) return;
+        timerStarted = true;
+        timerId = setInterval(() => {
+          state.seconds++;
+          elTimer.textContent = formatTime(state.seconds);
+        }, 1000);
+      }
+
+      function stopTimer() {
+        clearInterval(timerId);
+        timerId = null;
+        timerStarted = false;
+      }
+
+      function cloneState(obj) {
+        return JSON.parse(JSON.stringify(obj));
+      }
+
+      function pushHistory() {
+        historyStack.push(cloneState(state));
+        if (historyStack.length > 100) historyStack.shift();
+        elUndoBtn.disabled = historyStack.length === 0;
+      }
+
+      function clearHints() {
+        document.querySelectorAll('.hint-glow').forEach(el => el.classList.remove('hint-glow'));
+      }
+
+      function clearAnimLayer() {
+        animLayer.innerHTML = '';
+      }
+
+      // --- Sistem Animasi Kartu (FLIP / Ghost Card) ---
+      function captureCardRects() {
+        const rects = {};
+        document.querySelectorAll('.card[data-card-id]').forEach(el => {
+          const id = el.dataset.cardId;
+          if (id && id !== 'stock-top') {
+            rects[id] = el.getBoundingClientRect();
+          }
+        });
+        rects.__stock = elStockSlot.getBoundingClientRect();
+        rects.__waste = elWasteSlot.getBoundingClientRect();
+        return rects;
+      }
+
+      function animateCardsFrom(prevRects, options = {}) {
+        const {
+          duration = 250,
+          stagger = 0,
+          onlyIds = null,
+          sourceFallback = null
+        } = options;
+
+        const nowEls = document.querySelectorAll('.card[data-card-id]');
+        let delayIdx = 0;
+
+        nowEls.forEach(targetEl => {
+          const id = targetEl.dataset.cardId;
+          if (!id || id === 'stock-top') return;
+          if (onlyIds && !onlyIds.has(id)) return;
+
+          const startRect = prevRects[id] || sourceFallback;
+          if (!startRect) return;
+
+          const endRect = targetEl.getBoundingClientRect();
+          const dx = startRect.left - endRect.left;
+          const dy = startRect.top - endRect.top;
+
+          if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+
+          const ghost = targetEl.cloneNode(true);
+          ghost.classList.remove('hint-glow', 'flip-reveal', 'dragging');
+          ghost.classList.add('flying-ghost');
+          ghost.style.left = `${endRect.left}px`;
+          ghost.style.top = `${endRect.top}px`;
+          ghost.style.width = `${endRect.width}px`;
+          ghost.style.height = `${endRect.height}px`;
+          ghost.style.zIndex = 9500 + delayIdx;
+          ghost.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.03)`;
+          ghost.style.transition = `transform ${duration}ms cubic-bezier(0.22, 1, 0.36, 1) ${delayIdx * stagger}ms`;
+
+          const prevOpacity = targetEl.style.opacity;
+          targetEl.style.opacity = '0';
+          animLayer.appendChild(ghost);
+
+          // Force reflow agar transisi CSS berjalan mulus
+          void ghost.offsetWidth;
+          ghost.style.transform = 'translate3d(0, 0, 0) scale(1)';
+
+          const totalWait = duration + delayIdx * stagger + 30;
+          delayIdx++;
+
+          setTimeout(() => {
+            targetEl.style.opacity = prevOpacity;
+            ghost.remove();
+          }, totalWait);
+        });
+      }
+
+      // --- Logika Kartu & Deck ---
+      function createDeck() {
+        const deck = [];
+        for (const s of SUITS) {
+          for (let r = 1; r <= 13; r++) {
+            deck.push({
+              id: `${s.key}${r}`,
+              suit: s.key,
+              sym: s.sym,
+              color: s.color,
+              rank: r,
+              faceUp: false
+            });
+          }
+        }
+        // Fisher-Yates shuffle
+        for (let i = deck.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [deck[i], deck[j]] = [deck[j], deck[i]];
+        }
+        return deck;
+      }
+
+      function canPlaceOnFoundation(card, pile) {
+        if (pile.length === 0) return card.rank === 1;
+        const top = pile[pile.length - 1];
+        return top.suit === card.suit && card.rank === top.rank + 1;
+      }
+
+      function canPlaceOnTableau(card, pile) {
+        if (pile.length === 0) return card.rank === 13;
+        const top = pile[pile.length - 1];
+        return top.faceUp && top.color !== card.color && card.rank === top.rank - 1;
+      }
+
+      function newGame() {
+        stopTimer();
+        stopConfetti();
+        clearAnimLayer();
+        clearHints();
+        flippedCardIds.clear();
+        modalWin.classList.remove('open');
+        historyStack = [];
+        elUndoBtn.disabled = true;
+
+        const deck = createDeck();
+        const tableau = [[], [], [], [], [], [], []];
+
+        for (let col = 0; col < 7; col++) {
+          for (let row = 0; row <= col; row++) {
+            const card = deck.pop();
+            card.faceUp = row === col;
+            tableau[col].push(card);
+          }
+        }
+
+        state = {
+          stock: deck,
+          waste: [],
+          foundations: [[], [], [], []],
+          tableau,
+          score: 0,
+          moves: 0,
+          seconds: 0
+        };
+
+        render();
+        const stockRect = elStockSlot.getBoundingClientRect();
+        animateCardsFrom({}, {
+          duration: 300,
+          stagger: 16,
+          sourceFallback: stockRect
+        });
+      }
+
+      // --- Render UI ---
+      function createCardElement(card, source, idxInPile) {
+        const el = document.createElement('div');
+        el.className = `card ${card.faceUp ? (card.color === 'red' ? 'suit-red' : 'suit-black') : 'face-down'}`;
+        if (card.faceUp && flippedCardIds.has(card.id)) {
+          el.classList.add('flip-reveal');
+        }
+        el.dataset.cardId = card.id;
+
+        if (!card.faceUp) return el;
+
+        const label = RANK_LABELS[card.rank];
+        const isRoyal = card.rank >= 11;
+
+        el.innerHTML = isRoyal
+          ? `
+            <div class="card-top">
+              <span>${label}</span>
+              <span class="suit-sm">${card.sym}</span>
+            </div>
+            <div class="card-center">
+              <div class="royal-frame">
+                <span class="royal-crown">${card.rank === 13 ? '👑' : card.rank === 12 ? '♛' : '⚔'}</span>
+                <span class="royal-rank">${label}</span>
+              </div>
+            </div>
+          `
+          : `
+            <div class="card-top">
+              <span>${label}</span>
+              <span class="suit-sm">${card.sym}</span>
+            </div>
+            <div class="card-center">
+              <span class="suit-lg">${card.sym}</span>
+            </div>
+          `;
+
+        if (source && source.zone !== 'stock') {
+          attachPointerInteraction(el, card, source, idxInPile);
+        }
+
+        return el;
+      }
+
+      function render() {
+        elScore.textContent = state.score;
+        elMoves.textContent = state.moves;
+        elTimer.textContent = formatTime(state.seconds);
+
+        // Render Stock
+        elStockSlot.innerHTML = '';
+        if (state.stock.length > 0) {
+          const back = createCardElement({ id: 'stock-top', faceUp: false }, { zone: 'stock' }, 0);
+          back.style.position = 'relative';
+          elStockSlot.appendChild(back);
+          const badge = document.createElement('span');
+          badge.className = 'stock-badge';
+          badge.textContent = state.stock.length;
+          elStockSlot.appendChild(badge);
+        } else {
+          const icon = document.createElement('span');
+          icon.className = 'stock-empty-icon';
+          icon.textContent = '↻';
+          elStockSlot.appendChild(icon);
+        }
+
+        // Render Waste (tampilkan hingga 3 kartu terakhir jika mode Draw 3)
+        elWasteSlot.innerHTML = '';
+        const visibleCount = drawMode === 3 ? Math.min(3, state.waste.length) : Math.min(1, state.waste.length);
+        const startIdx = state.waste.length - visibleCount;
+        for (let i = 0; i < visibleCount; i++) {
+          const wCard = state.waste[startIdx + i];
+          const isTop = (i === visibleCount - 1);
+          const el = createCardElement(
+            wCard,
+            isTop ? { zone: 'waste', index: 0, cardIndex: startIdx + i } : null,
+            startIdx + i
+          );
+          if (drawMode === 3 && visibleCount > 1) {
+            el.style.left = `${(i - (visibleCount - 1)) * 12}px`;
+          }
+          el.style.zIndex = 1 + i;
+          elWasteSlot.appendChild(el);
+        }
+
+        // Render Foundations
+        elFoundations.forEach((slot, idx) => {
+          slot.innerHTML = '<span class="slot-label">A</span>';
+          const pile = state.foundations[idx];
+          if (pile.length > 0) {
+            const topCard = pile[pile.length - 1];
+            const el = createCardElement(topCard, { zone: 'foundation', index: idx, cardIndex: pile.length - 1 }, pile.length - 1);
+            slot.appendChild(el);
+          }
+        });
+
+        // Render Tableau
+        const faceDownGap = Math.max(10, Math.min(15, window.innerWidth * 0.03));
+        const faceUpGap = Math.max(20, Math.min(28, window.innerWidth * 0.056));
+
+        elTableauPiles.forEach((pileEl, colIdx) => {
+          pileEl.innerHTML = '<div class="empty-base"></div>';
+          const col = state.tableau[colIdx];
+          let y = 0;
+          col.forEach((card, cardIdx) => {
+            const el = createCardElement(card, { zone: 'tableau', index: colIdx, cardIndex: cardIdx }, cardIdx);
+            el.style.top = `${y}px`;
+            el.style.zIndex = 10 + cardIdx;
+            pileEl.appendChild(el);
+            y += card.faceUp ? faceUpGap : faceDownGap;
+          });
+        });
+      }
+
+      // --- Aksi Stock ---
+      function handleStockClick() {
+        startTimerIfNeeded();
+        pushHistory();
+        clearHints();
+        clearAnimLayer();
+        flippedCardIds.clear();
+
+        const prevRects = captureCardRects();
+        const movedIds = new Set();
+
+        if (state.stock.length > 0) {
+          const count = Math.min(drawMode, state.stock.length);
+          for (let i = 0; i < count; i++) {
+            const card = state.stock.pop();
+            card.faceUp = true;
+            movedIds.add(card.id);
+            state.waste.push(card);
+          }
+          state.moves++;
+          render();
+          animateCardsFrom(prevRects, {
+            duration: 240,
+            stagger: 40,
+            onlyIds: movedIds,
+            sourceFallback: prevRects.__stock
+          });
+        } else if (state.waste.length > 0) {
+          while (state.waste.length > 0) {
+            const card = state.waste.pop();
+            card.faceUp = false;
+            state.stock.push(card);
+          }
+          state.score = Math.max(0, state.score - 20);
+          state.moves++;
+          render();
+
+          // Animasi recycle kembali ke Stock
+          const stockRect = elStockSlot.getBoundingClientRect();
+          const wasteRect = prevRects.__waste;
+          const ghost = createCardElement({ id: 'recycle-ghost', faceUp: false }, { zone: 'stock' }, 0);
+          ghost.classList.add('flying-ghost');
+          ghost.style.left = `${stockRect.left}px`;
+          ghost.style.top = `${stockRect.top}px`;
+          ghost.style.width = `${stockRect.width}px`;
+          ghost.style.height = `${stockRect.height}px`;
+          ghost.style.transform = `translate3d(${wasteRect.left - stockRect.left}px, ${wasteRect.top - stockRect.top}px, 0)`;
+          ghost.style.transition = 'transform 250ms cubic-bezier(0.22, 1, 0.36, 1)';
+          animLayer.appendChild(ghost);
+          void ghost.offsetWidth;
+          ghost.style.transform = 'translate3d(0, 0, 0)';
+          setTimeout(() => ghost.remove(), 270);
+        } else {
+          historyStack.pop();
+          elUndoBtn.disabled = historyStack.length === 0;
+        }
+      }
+
+      // --- Eksekusi Perpindahan Kartu ---
+      function executeMove(source, dest, animateOpts = null) {
+        startTimerIfNeeded();
+        pushHistory();
+        clearHints();
+        clearAnimLayer();
+
+        const prevRects = captureCardRects();
+        let moving = [];
+        flippedCardIds.clear();
+
+        if (source.zone === 'waste') {
+          moving = [state.waste.pop()];
+        } else if (source.zone === 'foundation') {
+          moving = [state.foundations[source.index].pop()];
+        } else if (source.zone === 'tableau') {
+          moving = state.tableau[source.index].splice(source.cardIndex);
+          const remaining = state.tableau[source.index];
+          if (remaining.length > 0 && !remaining[remaining.length - 1].faceUp) {
+            remaining[remaining.length - 1].faceUp = true;
+            flippedCardIds.add(remaining[remaining.length - 1].id);
+            state.score += 5;
+          }
+        }
+
+        if (dest.zone === 'foundation') {
+          state.foundations[dest.index].push(...moving);
+          state.score += 10;
+        } else {
+          state.tableau[dest.index].push(...moving);
+          if (source.zone === 'waste') state.score += 5;
+          if (source.zone === 'foundation') state.score = Math.max(0, state.score - 15);
+        }
+
+        state.moves++;
+        render();
+
+        const movedIds = new Set(moving.map(c => c.id));
+        animateCardsFrom(prevRects, {
+          duration: (animateOpts && animateOpts.duration) || 240,
+          stagger: 0,
+          onlyIds: movedIds,
+          sourceFallback: (animateOpts && animateOpts.fromRect) || null
+        });
+
+        checkWin();
+      }
+
+      function tryAutoMove(source) {
+        let movingCards = [];
+        if (source.zone === 'waste') {
+          if (state.waste.length === 0) return false;
+          movingCards = [state.waste[state.waste.length - 1]];
+        } else if (source.zone === 'foundation') {
+          const pile = state.foundations[source.index];
+          if (pile.length === 0) return false;
+          movingCards = [pile[pile.length - 1]];
+        } else if (source.zone === 'tableau') {
+          movingCards = state.tableau[source.index].slice(source.cardIndex);
+        }
+
+        const lead = movingCards[0];
+        if (!lead) return false;
+
+        // Prioritas 1: Foundation (hanya untuk kartu tunggal)
+        if (movingCards.length === 1 && source.zone !== 'foundation') {
+          for (let f = 0; f < 4; f++) {
+            if (canPlaceOnFoundation(lead, state.foundations[f])) {
+              executeMove(source, { zone: 'foundation', index: f });
+              return true;
+            }
+          }
+        }
+
+        // Prioritas 2: Tableau
+        for (let t = 0; t < 7; t++) {
+          if (source.zone === 'tableau' && source.index === t) continue;
+          const targetCol = state.tableau[t];
+          if (canPlaceOnTableau(lead, targetCol)) {
+            // Hindari memindahkan Raja bolak-balik antar kolom kosong
+            if (source.zone === 'tableau' && source.cardIndex === 0 && targetCol.length === 0) continue;
+            executeMove(source, { zone: 'tableau', index: t });
+            return true;
+          }
+        }
+
+        return false;
+      }
+
+      function findDropTarget(cx, cy, movingCards, source) {
+        const lead = movingCards[0];
+        const hitPadding = 16;
+
+        // Cek Foundation
+        if (movingCards.length === 1) {
+          for (let f = 0; f < 4; f++) {
+            const r = elFoundations[f].getBoundingClientRect();
+            if (cx >= r.left - hitPadding && cx <= r.right + hitPadding && cy >= r.top - hitPadding && cy <= r.bottom + hitPadding) {
+              if (canPlaceOnFoundation(lead, state.foundations[f])) {
+                return { zone: 'foundation', index: f };
+              }
+            }
+          }
+        }
+
+        // Cek Tableau
+        for (let t = 0; t < 7; t++) {
+          if (source.zone === 'tableau' && source.index === t) continue;
+          const pileEl = elTableauPiles[t];
+          const r = pileEl.getBoundingClientRect();
+          if (cx >= r.left - hitPadding && cx <= r.right + hitPadding && cy >= r.top - hitPadding && cy <= r.bottom + 80) {
+            if (canPlaceOnTableau(lead, state.tableau[t])) {
+              return { zone: 'tableau', index: t };
+            }
+          }
+        }
+        return null;
+      }
+
+      // --- Interaksi Drag & Tap ---
+      function attachPointerInteraction(el, card, source) {
+        el.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0 && e.pointerType === 'mouse') return;
+          e.preventDefault();
+          e.stopPropagation();
+
+          const startX = e.clientX;
+          const startY = e.clientY;
+          const rect = el.getBoundingClientRect();
+          const grabOffsetX = startX - rect.left;
+          const grabOffsetY = startY - rect.top;
+
+          let movingCards = [card];
+          let movingEls = [el];
+
+          if (source.zone === 'tableau') {
+            movingCards = state.tableau[source.index].slice(source.cardIndex);
+            const pileCards = Array.from(elTableauPiles[source.index].querySelectorAll('.card'));
+            movingEls = pileCards.slice(source.cardIndex);
+          }
+
+          const startRects = movingEls.map(m => m.getBoundingClientRect());
+          let dragging = false;
+
+          function onPointerMove(ev) {
+            const dx = ev.clientX - startX;
+            const dy = ev.clientY - startY;
+            if (!dragging && Math.hypot(dx, dy) > 6) {
+              dragging = true;
+              movingEls.forEach((m, i) => {
+                m.classList.add('dragging');
+                m.style.width = `${startRects[i].width}px`;
+                m.style.height = `${startRects[i].height}px`;
+                m.style.zIndex = 9000 + i;
+              });
+            }
+            if (dragging) {
+              movingEls.forEach((m, i) => {
+                m.style.left = `${ev.clientX - grabOffsetX}px`;
+                m.style.top = `${ev.clientY - grabOffsetY + (startRects[i].top - startRects[0].top)}px`;
+              });
+            }
+          }
+
+          function onPointerUp(ev) {
+            window.removeEventListener('pointermove', onPointerMove);
+            window.removeEventListener('pointerup', onPointerUp);
+            window.removeEventListener('pointercancel', onPointerUp);
+
+            if (!dragging) {
+              const moved = tryAutoMove(source);
+              if (!moved) showToast('Tidak ada langkah valid untuk kartu ini');
+              return;
+            }
+
+            const dropCenterX = ev.clientX - grabOffsetX + rect.width / 2;
+            const dropCenterY = ev.clientY - grabOffsetY + rect.height / 2;
+            const currentDropRect = el.getBoundingClientRect();
+
+            movingEls.forEach(m => {
+              m.classList.remove('dragging');
+              m.style.width = '';
+              m.style.height = '';
+              m.style.left = '';
+              m.style.top = '';
+            });
+
+            const dest = findDropTarget(dropCenterX, dropCenterY, movingCards, source);
+            if (dest) {
+              executeMove(source, dest, { duration: 190, fromRect: currentDropRect });
+            } else {
+              // Snap-back halus ke posisi asal
+              const snapRects = {};
+              movingCards.forEach((mc, i) => {
+                snapRects[mc.id] = {
+                  left: currentDropRect.left,
+                  top: currentDropRect.top + (startRects[i].top - startRects[0].top),
+                  width: currentDropRect.width,
+                  height: currentDropRect.height
+                };
+              });
+              render();
+              animateCardsFrom(snapRects, {
+                duration: 220,
+                onlyIds: new Set(movingCards.map(mc => mc.id))
+              });
+            }
+          }
+
+          window.addEventListener('pointermove', onPointerMove);
+          window.addEventListener('pointerup', onPointerUp);
+          window.addEventListener('pointercancel', onPointerUp);
+        });
+      }
+
+      // --- Undo ---
+      function undoMove() {
+        if (historyStack.length === 0) return;
+        clearHints();
+        clearAnimLayer();
+        flippedCardIds.clear();
+
+        const prevRects = captureCardRects();
+        state = historyStack.pop();
+        elUndoBtn.disabled = historyStack.length === 0;
+        render();
+
+        animateCardsFrom(prevRects, { duration: 240, stagger: 0 });
+      }
+
+      // --- Hint ---
+      function showHint() {
+        clearHints();
+
+        // 1. Cek Waste -> Foundation / Tableau
+        if (state.waste.length > 0) {
+          const wCard = state.waste[state.waste.length - 1];
+          const wEl = elWasteSlot.querySelector(`[data-card-id="${wCard.id}"]`);
+          for (let f = 0; f < 4; f++) {
+            if (canPlaceOnFoundation(wCard, state.foundations[f])) {
+              if (wEl) wEl.classList.add('hint-glow');
+              elFoundations[f].classList.add('hint-glow');
+              return showToast(`Pindahkan ${RANK_LABELS[wCard.rank]}${wCard.sym} ke Foundation`);
+            }
+          }
+          for (let t = 0; t < 7; t++) {
+            if (canPlaceOnTableau(wCard, state.tableau[t])) {
+              if (wEl) wEl.classList.add('hint-glow');
+              showToast(`Pindahkan ${RANK_LABELS[wCard.rank]}${wCard.sym} ke Kolom ${t + 1}`);
+              return;
+            }
+          }
+        }
+
+        // 2. Cek Tableau -> Foundation
+        for (let t = 0; t < 7; t++) {
+          const col = state.tableau[t];
+          if (col.length === 0) continue;
+          const top = col[col.length - 1];
+          for (let f = 0; f < 4; f++) {
+            if (canPlaceOnFoundation(top, state.foundations[f])) {
+              const el = document.querySelector(`[data-card-id="${top.id}"]`);
+              if (el) el.classList.add('hint-glow');
+              elFoundations[f].classList.add('hint-glow');
+              return showToast(`Naikkan ${RANK_LABELS[top.rank]}${top.sym} ke Foundation`);
+            }
+          }
+        }
+
+        // 3. Cek Tableau -> Tableau (utamakan membuka kartu tertutup)
+        for (let t = 0; t < 7; t++) {
+          const col = state.tableau[t];
+          for (let i = 0; i < col.length; i++) {
+            if (!col[i].faceUp) continue;
+            const prevFaceDown = i > 0 && !col[i - 1].faceUp;
+            if (!prevFaceDown && i > 0) continue;
+            for (let destT = 0; destT < 7; destT++) {
+              if (destT === t) continue;
+              if (canPlaceOnTableau(col[i], state.tableau[destT])) {
+                if (i === 0 && state.tableau[destT].length === 0) continue;
+                const el = document.querySelector(`[data-card-id="${col[i].id}"]`);
+                if (el) el.classList.add('hint-glow');
+                return showToast(`Pindahkan ${RANK_LABELS[col[i].rank]}${col[i].sym} ke Kolom ${destT + 1}`);
+              }
+            }
+          }
+        }
+
+        // 4. Sarankan tarik Stock
+        if (state.stock.length > 0 || state.waste.length > 0) {
+          elStockSlot.classList.add('hint-glow');
+          return showToast('Ketuk tumpukan Stock untuk kartu baru');
+        }
+
+        showToast('Tidak ada langkah tersisa');
+      }
+
+      // --- Cek Kemenangan & Confetti ---
+      function checkWin() {
+        const total = state.foundations.reduce((sum, f) => sum + f.length, 0);
+        if (total === 52) {
+          stopTimer();
+          document.getElementById('win-score').textContent = state.score;
+          document.getElementById('win-time').textContent = formatTime(state.seconds);
+          document.getElementById('win-moves').textContent = state.moves;
+          setTimeout(() => {
+            modalWin.classList.add('open');
+            startConfetti();
+          }, 320);
+        }
+      }
+
+      function startConfetti() {
+        const canvas = document.getElementById('confetti-canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        const colors = ['#d4af37', '#f3e5ab', '#c62828', '#2e7d32', '#ffffff'];
+        const pieces = Array.from({ length: 110 }, () => ({
+          x: Math.random() * canvas.width,
+          y: Math.random() * -canvas.height,
+          w: 6 + Math.random() * 6,
+          h: 8 + Math.random() * 8,
+          vx: (Math.random() - 0.5) * 2.5,
+          vy: 2.2 + Math.random() * 3.5,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.14,
+          color: colors[Math.floor(Math.random() * colors.length)]
+        }));
+
+        function loop() {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          pieces.forEach(p => {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.rot += p.vrot;
+            if (p.y > canvas.height + 20) {
+              p.y = -20;
+              p.x = Math.random() * canvas.width;
+            }
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            ctx.restore();
+          });
+          confettiAnimId = requestAnimationFrame(loop);
+        }
+        loop();
+      }
+
+      function stopConfetti() {
+        if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+        confettiAnimId = null;
+        const canvas = document.getElementById('confetti-canvas');
+        canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+      }
+
+      // --- Event Listeners ---
+      elStockSlot.addEventListener('click', handleStockClick);
+      document.getElementById('btn-new').addEventListener('click', newGame);
+      document.getElementById('btn-play-again').addEventListener('click', newGame);
+      document.getElementById('btn-undo').addEventListener('click', undoMove);
+      document.getElementById('btn-hint').addEventListener('click', showHint);
+
+      document.getElementById('btn-settings').addEventListener('click', () => {
+        modalSettings.classList.add('open');
+      });
+      document.getElementById('btn-close-settings').addEventListener('click', () => {
+        modalSettings.classList.remove('open');
+      });
+      modalSettings.addEventListener('click', (e) => {
+        if (e.target === modalSettings) modalSettings.classList.remove('open');
+      });
+
+      document.querySelectorAll('.theme-option').forEach(btn => {
+        btn.addEventListener('click', () => {
+          applyTheme(btn.dataset.theme);
+          showToast(`Tema diganti: ${btn.textContent.trim()}`);
+        });
+      });
+
+      document.querySelectorAll('.draw-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const val = parseInt(btn.dataset.draw, 10);
+          if (val !== drawMode) {
+            drawMode = val;
+            localStorage.setItem(STORAGE_DRAW, String(drawMode));
+            updateDrawButtons();
+            render();
+            showToast(`Mode Draw ${drawMode} aktif`);
+          }
+        });
+      });
+
+      window.addEventListener('resize', () => {
+        if (state) render();
+      });
+
+      // Init
+      applyTheme(currentTheme);
+      updateDrawButtons();
+      newGame();
+    })();
+  </script>
+</body>
+</html>
