@@ -59,10 +59,11 @@ let p,score,moves,time,hist,timer,done,W,H,G,pos=[],auto;
 const urlParams=new URLSearchParams(location.search);
 const isFromEsportBos=urlParams.get('from')==='esportbos';
 const esportbosToken=isFromEsportBos?(urlParams.get('token')||'').trim():'';
-let finishSent=false,runId=0;
+let finishSent=false,runId=0,pendingRescue=null;
+const hasParent=window.parent!==window;
 
 function newGame(){
- clearInterval(timer);clearInterval(auto);clearTimeout(dt);timer=auto=null;warned=false;finishSent=false;runId++;
+ clearInterval(timer);clearInterval(auto);clearTimeout(dt);timer=auto=null;warned=false;finishSent=false;pendingRescue=null;runId++;
  const d=[];for(let s=0;s<4;s++)for(let r=1;r<14;r++)d.push({s,r,u:false});
  for(let i=51;i>0;i--){const j=Math.random()*(i+1)|0;[d[i],d[j]]=[d[j],d[i]]}
  p=Array.from({length:13},()=>[]);
@@ -176,13 +177,52 @@ function isDead(){
  }
  p=real;return result;
 }
+function applyReshuffleRescue(){
+ const pool=[...p[0],...p[1]];
+ if(pool.length){
+  pool.forEach(c=>c.u=false);
+  for(let i=pool.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[pool[i],pool[j]]=[pool[j],pool[i]]}
+  p[0]=pool;p[1]=[];
+ }
+ warned=false;close_();render();
+}
+function applyUndo5Rescue(){
+ const steps=Math.min(5,hist.length);
+ if(steps>0){
+  let last;
+  for(let i=0;i<steps;i++)last=hist.pop();
+  ({p,score,moves}=JSON.parse(last));
+ }
+ warned=false;close_();render();
+}
+window.addEventListener('message',e=>{
+ if(e.origin!=='https://esportbos.com'||e.source!==window.parent)return;
+ const d=e.data;
+ if(!d||d.type!=='SOLITAIRE_RESCUE_GRANTED')return;
+ const kind=d.kind;
+ if(kind!=='reshuffle'&&kind!=='undo5')return;
+ if(pendingRescue!==kind)return;
+ pendingRescue=null;
+ if(done||auto)return;
+ if(kind==='reshuffle')applyReshuffleRescue();
+ else applyUndo5Rescue();
+});
 function deadCheck(){
  if(done||auto||dg)return;
  if(!isDead()){warned=false;return}
  if(warned)return;warned=true;
- open_('<h2>Langkah sudah mati</h2><p>Tidak ada lagi langkah yang memajukan permainan.</p><button class="btn" id="again">Game baru</button><button class="btn g" id="back">Undo</button><button class="btn g" id="x">Tutup</button>');
- $('again').onclick=newGame;$('x').onclick=close_;
- $('back').onclick=()=>{close_();warned=false;$('bUndo').onclick()};
+ const rescueBtns=hasParent?`<button class="btn" id="adReshuffle"${p[0].length+p[1].length?'':' disabled'}>Tonton Iklan: Kocok Ulang Kartu</button><button class="btn" id="adUndo5"${hist.length?'':' disabled'}>Tonton Iklan: Undo 5 Langkah</button>`:'';
+ open_(`<h2>Langkah sudah mati</h2><p>Tidak ada lagi langkah yang memajukan permainan.</p>${rescueBtns}<button class="btn" id="again">Game baru</button><button class="btn g" id="back">Undo</button><button class="btn g" id="x">Tutup</button>`);
+ if($('adReshuffle'))$('adReshuffle').onclick=()=>{
+  pendingRescue='reshuffle';
+  window.parent.postMessage({type:'SOLITAIRE_RESCUE',kind:'reshuffle'},'https://esportbos.com');
+ };
+ if($('adUndo5'))$('adUndo5').onclick=()=>{
+  pendingRescue='undo5';
+  window.parent.postMessage({type:'SOLITAIRE_RESCUE',kind:'undo5'},'https://esportbos.com');
+ };
+ $('again').onclick=newGame;$('x').onclick=()=>{pendingRescue=null;close_()};
+ $('back').onclick=()=>{pendingRescue=null;close_();warned=false;$('bUndo').onclick()};
 }
 function win(){
  done=true;clearInterval(timer);clearInterval(auto);
