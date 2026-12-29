@@ -59,11 +59,11 @@ let p,score,moves,time,hist,timer,done,W,H,G,pos=[],auto;
 const urlParams=new URLSearchParams(location.search);
 const isFromEsportBos=urlParams.get('from')==='esportbos';
 const esportbosToken=isFromEsportBos?(urlParams.get('token')||'').trim():'';
-let finishSent=false,runId=0,pendingRescue=null;
+let finishSent=false,winMsgSent=false,runId=0,pendingRescue=null;
 const hasParent=window.parent!==window;
 
 function newGame(){
- clearInterval(timer);clearInterval(auto);clearTimeout(dt);timer=auto=null;warned=false;finishSent=false;pendingRescue=null;runId++;
+ clearInterval(timer);clearInterval(auto);clearTimeout(dt);timer=auto=null;warned=false;finishSent=false;winMsgSent=false;pendingRescue=null;runId++;
  const d=[];for(let s=0;s<4;s++)for(let r=1;r<14;r++)d.push({s,r,u:false});
  for(let i=51;i>0;i--){const j=Math.random()*(i+1)|0;[d[i],d[j]]=[d[j],d[i]]}
  p=Array.from({length:13},()=>[]);
@@ -207,12 +207,10 @@ window.addEventListener('message',e=>{
  if(kind==='reshuffle')applyReshuffleRescue();
  else applyUndo5Rescue();
 });
-function deadCheck(){
- if(done||auto||dg)return;
- if(!isDead()){warned=false;return}
- if(warned)return;warned=true;
- const rescueBtns=hasParent?`<button class="btn" id="adReshuffle"${p[0].length+p[1].length?'':' disabled'}>Tonton Iklan: Kocok Ulang Kartu</button><button class="btn" id="adUndo5"${hist.length?'':' disabled'}>Tonton Iklan: Undo 5 Langkah</button>`:'';
- open_(`<h2>Langkah sudah mati</h2><p>Tidak ada lagi langkah yang memajukan permainan.</p>${rescueBtns}<button class="btn" id="again">Game baru</button><button class="btn g" id="back">Undo</button><button class="btn g" id="x">Tutup</button>`);
+function openDeadPopup(title,desc){
+ const showRescue=hasParent||isFromEsportBos;
+ const rescueBtns=showRescue?`<button class="btn" id="adReshuffle"${p[0].length+p[1].length?'':' disabled'}>Tonton Iklan: Kocok Ulang Kartu</button><button class="btn" id="adUndo5"${hist.length?'':' disabled'}>Tonton Iklan: Undo 5 Langkah</button>`:'';
+ open_(`<h2>${title}</h2>${desc?`<p>${desc}</p>`:''}${rescueBtns}<button class="btn" id="again">Game baru</button><button class="btn g" id="back">Undo</button><button class="btn g" id="x">Tutup</button>`);
  if($('adReshuffle'))$('adReshuffle').onclick=()=>{
   pendingRescue='reshuffle';
   window.parent.postMessage({type:'SOLITAIRE_RESCUE',kind:'reshuffle'},'https://esportbos.com');
@@ -221,8 +219,15 @@ function deadCheck(){
   pendingRescue='undo5';
   window.parent.postMessage({type:'SOLITAIRE_RESCUE',kind:'undo5'},'https://esportbos.com');
  };
- $('again').onclick=newGame;$('x').onclick=()=>{pendingRescue=null;close_()};
+ $('again').onclick=newGame;
+ $('x').onclick=()=>{pendingRescue=null;close_()};
  $('back').onclick=()=>{pendingRescue=null;close_();warned=false;$('bUndo').onclick()};
+}
+function deadCheck(){
+ if(done||auto||dg)return;
+ if(!isDead()){warned=false;return}
+ if(warned)return;warned=true;
+ openDeadPopup('Langkah sudah mati','Tidak ada lagi langkah yang memajukan permainan.');
 }
 function win(){
  done=true;clearInterval(timer);clearInterval(auto);
@@ -232,13 +237,16 @@ function win(){
  const ebStatus=isFromEsportBos?'<p id="ebMsg" hidden style="margin-top:10px;font-weight:700"></p>':'';
  const ebBtn=isFromEsportBos?'<a class="btn" href="https://esportbos.com/minigames.html" style="display:block;text-decoration:none">Kembali ke EsportBos</a>':'';
  open_(`<h2>Menang!</h2>${row('Skor',score)}${row('Langkah',moves)}${row('Waktu',fmt(time))}${ebStatus}${ebBtn}<button class="btn g" id="share">Salin hasil</button><button class="btn" id="again">Game baru</button>`);
- if(isFromEsportBos&&esportbosToken&&!finishSent){
-  finishSent=true;
-  const winRunId=runId,finalScore=score,finalTime=time;
+ const winRunId=runId,finalScore=score,finalTime=time;
+ if((hasParent||isFromEsportBos)&&!winMsgSent){
+  winMsgSent=true;
   window.parent.postMessage(
    { type: "SOLITAIRE_WIN", score: finalScore, timeSeconds: finalTime },
    "https://esportbos.com"
   );
+ }
+ if(isFromEsportBos&&esportbosToken&&!finishSent){
+  finishSent=true;
   fetch("https://esportbos.com/api/minigames/solitaire/finish",{
    method:"POST",
    headers:{"Content-Type":"application/json"},
@@ -301,7 +309,7 @@ $('bHint').onclick=()=>{
  }
  if(!found)found=[B.querySelector('[data-p="0"][data-k="'+(p[0].length-1)+'"]')||(p[1].length?B.querySelector('.slot'):null)];
  found.forEach(x=>x?.classList.add('h'));
- if(!found.some(Boolean))open_('<h2>Tidak ada langkah</h2><button class="btn" id="again">Game baru</button>'),$('again').onclick=newGame;
+ if(!found.some(Boolean))openDeadPopup('Tidak ada langkah','');
 };
 $('bAuto').onclick=()=>{
  if(auto)return;
