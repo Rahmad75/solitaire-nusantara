@@ -185,6 +185,10 @@ function win(){
  const bonus=time>30?Math.floor(700000/time):0;score+=bonus;
  rec.menang++;rec.skor=Math.max(rec.skor,score);rec.waktu=rec.waktu?Math.min(rec.waktu,time):time;save('sol-rec',rec);
  stats();
+ window.parent.postMessage(
+  { type: "SOLITAIRE_WIN", score: score, timeSeconds: time },
+  "https://esportbos.com"
+ );
  open_(`<h2>Menang!</h2>${row('Skor',score)}${row('Langkah',moves)}${row('Waktu',fmt(time))}<button class="btn g" id="share">Salin hasil</button><button class="btn" id="again">Game baru</button>`);
  $('again').onclick=newGame;
  $('share').onclick=e=>{const t=`Soliter Klasik: skor ${score}, ${moves} langkah, waktu ${fmt(time)}. Bisa kalahkan?`;
