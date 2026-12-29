@@ -721,6 +721,8 @@
           <div><strong id="win-time">00:00</strong>Waktu</div>
           <div><strong id="win-moves">0</strong>Langkah</div>
         </div>
+        <p id="eb-energy-msg" hidden style="margin-top:10px;font-size:13px;font-weight:700;color:var(--gold-light);"></p>
+        <a class="modal-btn" id="btn-back-esportbos" href="https://esportbos.com/minigames.html" hidden style="text-decoration:none;">Kembali ke EsportBos</a>
         <button class="modal-btn" id="btn-play-again" type="button">Main Lagi</button>
       </div>
     </div>
@@ -765,6 +767,17 @@
       let toastTimer = null;
       let flippedCardIds = new Set();
       let confettiAnimId = null;
+      const urlParams = new URLSearchParams(window.location.search);
+      const isFromEsportBos = urlParams.get('from') === 'esportbos';
+      const esportbosToken = isFromEsportBos ? (urlParams.get('token') || '').trim() : '';
+      let finishSent = false;
+      let runId = 0;
+      const elEbMsg = document.getElementById('eb-energy-msg');
+      const elEbBack = document.getElementById('btn-back-esportbos');
+      if (isFromEsportBos && elEbBack) {
+        elEbBack.hidden = false;
+        elEbBack.style.display = 'block';
+      }
 
       // --- Utility & Theme ---
       function applyTheme(theme) {
@@ -942,6 +955,12 @@
         clearHints();
         flippedCardIds.clear();
         modalWin.classList.remove('open');
+        if (elEbMsg) {
+          elEbMsg.hidden = true;
+          elEbMsg.textContent = '';
+        }
+        finishSent = false;
+        runId++;
         historyStack = [];
         elUndoBtn.disabled = true;
 
@@ -1452,10 +1471,29 @@
           document.getElementById('win-score').textContent = state.score;
           document.getElementById('win-time').textContent = formatTime(state.seconds);
           document.getElementById('win-moves').textContent = state.moves;
-          window.parent.postMessage(
-            { type: "SOLITAIRE_WIN", score: state.score, timeSeconds: state.seconds },
-            "https://esportbos.com"
-          );
+          if (isFromEsportBos && esportbosToken && !finishSent) {
+            finishSent = true;
+            const winRunId = runId;
+            const finalScore = state.score;
+            const finalTime = state.seconds;
+            window.parent.postMessage(
+              { type: "SOLITAIRE_WIN", score: finalScore, timeSeconds: finalTime },
+              "https://esportbos.com"
+            );
+            fetch("https://esportbos.com/api/minigames/solitaire/finish", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                token: esportbosToken,
+                score: finalScore,
+                timeSeconds: finalTime
+              })
+            }).then((res) => {
+              if (!res.ok || winRunId !== runId || !elEbMsg) return;
+              elEbMsg.textContent = 'Energi +2% sudah ditambahkan';
+              elEbMsg.hidden = false;
+            }).catch(() => {});
+          }
           setTimeout(() => {
             modalWin.classList.add('open');
             startConfetti();
