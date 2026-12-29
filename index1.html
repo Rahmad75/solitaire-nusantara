@@ -1452,6 +1452,10 @@
           document.getElementById('win-score').textContent = state.score;
           document.getElementById('win-time').textContent = formatTime(state.seconds);
           document.getElementById('win-moves').textContent = state.moves;
+          window.parent.postMessage(
+            { type: "SOLITAIRE_WIN", score: state.score, timeSeconds: state.seconds },
+            "https://esportbos.com"
+          );
           setTimeout(() => {
             modalWin.classList.add('open');
             startConfetti();
