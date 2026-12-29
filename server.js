@@ -9,8 +9,18 @@ const app = express();
 const PORT = 3000;
 const HOST = '0.0.0.0';
 
+const publicDir = path.join(__dirname, 'public');
+
 app.get('/', (_req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
+});
+
+app.get('/soliter-klasik.html', (_req, res) => {
+  res.sendFile(path.join(publicDir, 'soliter-klasik.html'));
+});
+
+app.get('/esportbos-listener.js', (_req, res) => {
+  res.sendFile(path.join(publicDir, 'esportbos-listener.js'));
 });
 
 app.get('/index.html', (_req, res) => {
