@@ -98,7 +98,7 @@ addEventListener('message',e=>{
 function adUI(){
  send('win',{score,moves,time,mode:tour?'turnamen':'biasa'});
  if(!host||tour)return;
- $('again').insertAdjacentHTML('beforebegin','<button class="btn" id="ad2">Video 15 dtk: energi 2x (+4%)</button><button class="btn g" id="ad1">Banner 5 dtk: energi +2%</button><p id="adm"></p>');
+ $('again').insertAdjacentHTML('beforebegin','<button class="btn" id="ad2">Tonton video: energi +3%</button><button class="btn g" id="ad1">Tanpa video: energi +1%</button><p id="adm"></p>');
  [['ad2','rewarded'],['ad1','banner']].forEach(([id,format])=>$(id).onclick=()=>{$('ad2').disabled=$('ad1').disabled=true;$('adm').textContent='Memuat iklan…';send('ad_request',{format})});
 }
 const fmt=t=>String(t/60|0).padStart(2,'0')+':'+String(t%60).padStart(2,'0');

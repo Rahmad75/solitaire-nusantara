@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Soliter Klasik</title>
+<meta name="claude:search" content="Game kartu soliter Klondike klasik berbahasa Indonesia. Geser atau ketuk kartu di meja hijau, dengan petunjuk, undo, skor, waktu, dan rekor. Juga dikenal sebagai Solitaire atau Patience.">
+<style>
+:root{--felt:#1f7320;--dark:#155017;--card:#fff;--red:#d92a2a;--ink:#1a1a1a;--back:#a8290f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{height:100%}
+body{background:var(--felt);color:#fff;font-family:system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;max-width:620px;margin:0 auto}
+header{display:flex;justify-content:space-between;padding:12px;font-variant-numeric:tabular-nums}
+#board{flex:1;position:relative;touch-action:none}
+.c,.slot{position:absolute;width:var(--w);height:var(--h);border-radius:calc(var(--w)*.1)}
+.slot{border:2px solid #ffffff33;display:grid;place-items:center;font-size:calc(var(--w)*.5);color:#ffffff44}
+.c{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0007;cursor:pointer}
+.c.r{color:var(--red)}
+.c.d{background:repeating-linear-gradient(45deg,var(--back) 0 3px,#c4461c 3px 5px);border:2px solid #fff}
+.c b{position:absolute;top:1px;left:3px;font-size:calc(var(--w)*.36);letter-spacing:-1px}
+.c i{position:absolute;top:2px;right:3px;font-style:normal;font-size:calc(var(--w)*.32)}
+.c s{position:absolute;bottom:4%;left:0;right:0;text-align:center;text-decoration:none;font-size:calc(var(--w)*.7)}
+.c.h{outline:3px solid #ffd84a;outline-offset:1px}
+.drag{z-index:999!important;box-shadow:0 8px 16px #0008}
+nav{display:flex;background:var(--dark)}
+nav button{flex:1;background:0;border:0;color:#fff;padding:8px 0;font-size:12px}
+nav button span{display:block;font-size:22px;line-height:28px}
+button:disabled{opacity:.4}
+#ov{position:fixed;inset:0;background:#3a0010dd;display:none;place-items:center;padding:20px;z-index:2000}
+#box{background:#8b1e35;border-radius:24px;padding:22px;width:100%;max-width:360px;text-align:center}
+#box h2{margin-bottom:12px}
+.c b,.c i,.c s,.slot{font-weight:900}
+.c b,.c i,.c s{-webkit-text-stroke:.7px currentColor}
+header,nav button{font-weight:800}
+nav button span{-webkit-text-stroke:1px currentColor}
+#sw{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:10px 0}
+#sw button,#sw input{width:40px;height:40px;border-radius:50%;border:2px solid #fff;padding:0;background:none}
+.row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #fff4}
+.btn{width:100%;margin-top:10px;padding:13px;border-radius:14px;border:1px solid #fff;background:#fff;color:#0a7d20;font-size:16px;font-weight:700}
+.btn.g{background:0;color:#fff}
+</style>
+</head>
+<body>
+<header><div>Skor <span id="sc">0</span></div><div id="tm">00:00</div><div>Langkah <span id="mv">0</span></div></header>
+<div id="board"></div>
+<nav>
+<button id="bSet"><span>⚙︎</span>Atur</button>
+<button id="bRec"><span>★</span>Rekor</button>
+<button id="bNew"><span>＋</span>Baru</button>
+<button id="bHint"><span>✦</span>Petunjuk</button>
+<button id="bAuto" hidden><span>⇈</span>Selesaikan</button>
+<button id="bUndo"><span>↶</span>Undo</button>
+</nav>
+<div id="ov"><div id="box"></div></div>
+<script>
+const $=id=>document.getElementById(id),B=$('board');
+const SU=['♠','♥','♣','♦'].map(x=>x+'\uFE0E'),RK=['','A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+const red=c=>c.s%2===1;
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let draw=load('sol-draw',1),rec=load('sol-rec',{main:0,menang:0,skor:0,waktu:0});
+let p,score,moves,time,hist,timer,done,W,H,G,pos=[],auto;
+
+function newGame(){
+ clearInterval(timer);clearInterval(auto);clearTimeout(dt);timer=auto=null;warned=false;
+ const d=[];for(let s=0;s<4;s++)for(let r=1;r<14;r++)d.push({s,r,u:false});
+ for(let i=51;i>0;i--){const j=Math.random()*(i+1)|0;[d[i],d[j]]=[d[j],d[i]]}
+ p=Array.from({length:13},()=>[]);
+ for(let i=0;i<7;i++){for(let j=0;j<=i;j++)p[6+i].push(d.pop());p[6+i][i].u=true}
+ p[0]=d;if(easy&&!tour)easyDeal();paid=false;matchId=Date.now().toString(36)+Math.random().toString(36).slice(2,8);score=moves=time=0;hist=[];done=false;close_();B.innerHTML='';render('new');
+}
+// Mode mudah: kartu disusun agar pasti bisa diselesaikan (buka 1 kartu)
+function easyDeal(){
+ const next=[1,1,1,1],left=[1,2,3,4,5,6,7],stock=[];let t=28;
+ p=Array.from({length:13},()=>[]);
+ for(let n=0;n<52;n++){
+  const lim=Math.min(...next)+1,c=[0,1,2,3].filter(s=>next[s]<14&&next[s]<=lim),s=c[Math.random()*c.length|0],card={s,r:next[s]++,u:false};
+  if(Math.random()*(52-n)<t){const open=left.map((v,i)=>v?i:-1).filter(i=>i>=0),i=open[Math.random()*open.length|0];p[6+i].unshift(card);left[i]--;t--}
+  else stock.unshift(card);
+ }
+ for(let i=6;i<13;i++)p[i][p[i].length-1].u=true;
+ p[0]=stock;
+}
+// Sambungan ke website induk (game dipasang dalam iframe)
+const HOSTS=['https://esportbos.com','https://www.esportbos.com'];
+let host=null,tour=false,paid=false,matchId='',easy=load('sol-easy',true);
+const send=(type,data={})=>{if(window.parent===window)return;(host?[host]:HOSTS).forEach(o=>window.parent.postMessage({source:'soliter',type,matchId,...data},o))};
+addEventListener('message',e=>{
+ if(e.source!==window.parent||!HOSTS.includes(e.origin)||e.data?.source!=='esportbos')return;
+ host=e.origin;
+ if(e.data.type==='init'){const t=e.data.mode==='turnamen';if(t!==tour){tour=t;if(t)draw=1;newGame()}}
+ if(e.data.type==='ad_result'&&e.data.matchId===matchId&&!paid){
+  const m=$('adm');if(!m)return;
+  if(e.data.ok){paid=true;send('claim',{format:e.data.format});m.textContent='Hadiah dikirim ke esportbos';$('ad2').disabled=$('ad1').disabled=true}
+  else{m.textContent='Iklan belum tersedia, coba lagi';$('ad2').disabled=$('ad1').disabled=false}
+ }
+});
+function adUI(){
+ send('win',{score,moves,time,mode:tour?'turnamen':'biasa'});
+ if(!host||tour)return;
+ $('again').insertAdjacentHTML('beforebegin','<button class="btn" id="ad2">Tonton video: energi +3%</button><button class="btn g" id="ad1">Tanpa video: energi +1%</button><p id="adm"></p>');
+ [['ad2','rewarded'],['ad1','banner']].forEach(([id,format])=>$(id).onclick=()=>{$('ad2').disabled=$('ad1').disabled=true;$('adm').textContent='Memuat iklan…';send('ad_request',{format})});
+}
+const fmt=t=>String(t/60|0).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
+function stats(){$('sc').textContent=score;$('mv').textContent=moves;$('tm').textContent=fmt(time);$('bUndo').disabled=!hist.length||done;
+ $('bAuto').hidden=done||!ready()}
+function start(){if(!timer){rec.main++;save('sol-rec',rec);timer=setInterval(()=>{time++;stats()},1000)}}
+function snap(){start();hist.push(JSON.stringify({p,score,moves}));moves++}
+
+function render(mode){
+ const old={};B.querySelectorAll('.c').forEach(x=>{const r=x.getBoundingClientRect();old[x.dataset.c]={x:r.left,y:r.top,d:x.classList.contains('d')}});
+ G=Math.max(3,B.clientWidth*.012);W=(B.clientWidth-G*8)/7;H=W*1.45;
+ B.style.setProperty('--w',W+'px');B.style.setProperty('--h',H+'px');
+ let h='';pos=[];
+ const X=i=>G+i*(W+G),top=4,ty=top+H+G*3;
+ const slot=(x,y,t)=>h+=`<div class="slot" style="left:${x}px;top:${y}px">${t}</div>`;
+ const card=(c,i,k,x,y)=>{pos[i]={x,y:k===p[i].length-1?y:pos[i]?.y};
+  h+=`<div class="c ${c.u?(red(c)?'r':''):'d'}" data-p="${i}" data-k="${k}" data-c="${c.s}-${c.r}" style="left:${x}px;top:${y}px">${c.u?`<b>${RK[c.r]}</b><i>${SU[c.s]}</i><s>${c.r>10?['♝','♛','♚'][c.r-11]+'\uFE0E':SU[c.s]}</s>`:''}</div>`};
+ slot(X(6),top,'↻');
+ p[0].forEach((c,k)=>{if(k>=p[0].length-2)card(c,0,k,X(6),top)});
+ if(p[0].length)h+=`<div style="position:absolute;left:${X(6)+4}px;top:${top+H-18}px;font-size:12px;background:#0008;padding:0 4px;pointer-events:none">${p[0].length}</div>`;
+ const wn=p[1].length,show=draw===3?3:1;
+ p[1].forEach((c,k)=>{if(k>=wn-show-1){const o=Math.max(0,k-Math.max(0,wn-show));card(c,1,k,X(draw===3?4.3:5)+o*W*.3,top)}});
+ for(let f=0;f<4;f++){slot(X(f),top,'A');pos[2+f]={x:X(f),y:top};p[2+f].forEach((c,k)=>{if(k>=p[2+f].length-2)card(c,2+f,k,X(f),top)})}
+ for(let t=0;t<7;t++){const a=p[6+t];slot(X(t),ty,'');pos[6+t]={x:X(t),y:ty};
+  const need=a.slice(0,-1).reduce((s,c)=>s+H*(c.u?.34:.16),0),f=Math.min(1,(B.clientHeight-ty-H-4)/(need||1));
+  let y=ty;a.forEach((c,k)=>{card(c,6+t,k,X(t),y);pos[6+t]={x:X(t),y};y+=H*(c.u?.34:.16)*f})}
+ B.innerHTML=h;stats();slide(old,mode);
+}
+function slide(old,mode){
+ const b=B.getBoundingClientRect(),sx=b.left+G+6*(W+G),sy=b.top+4;
+ B.querySelectorAll('.c').forEach(x=>{
+  const i=+x.dataset.p,k=+x.dataset.k;let o=old[x.dataset.c],delay=0;
+  if(!o&&((mode==='deal'&&i===1)||(mode==='new'&&i>=6))){o={x:sx,y:sy,d:!x.classList.contains('d')&&i===1};if(mode==='new')delay=((i-6)+k*4)*22}
+  if(!o)return;
+  const r=x.getBoundingClientRect(),dx=o.x-r.left,dy=o.y-r.top,flip=o.d&&!x.classList.contains('d');
+  if(Math.abs(dx)<1&&Math.abs(dy)<1&&!flip)return;
+  const z=x.style.zIndex;x.style.zIndex=500+k;
+  x.animate([{transform:`translate(${dx}px,${dy}px) scaleX(1)`},...(flip?[{transform:`translate(${dx/2}px,${dy/2}px) scaleX(.05)`}]:[]),{transform:'translate(0,0) scaleX(1)'}],
+   {duration:260,delay,easing:'cubic-bezier(.25,.8,.3,1)',fill:'backwards'}).onfinish=()=>x.style.zIndex=z;
+ });
+}
+const el=(i,k)=>B.querySelector(`[data-p="${i}"][data-k="${k}"]`);
+function fits(c,to,n){
+ const a=p[to],t=a[a.length-1];
+ if(to>=2&&to<6)return n===1&&(t?t.s===c.s&&c.r===t.r+1:c.r===1);
+ if(to>=6)return t?t.u&&red(t)!==red(c)&&c.r===t.r-1:c.r===13;
+ return false;
+}
+function movable(i,k){
+ if(i===0||!p[i][k]?.u)return false;
+ return i>=6||k===p[i].length-1;
+}
+function move(i,k,to){
+ snap();const cards=p[i].splice(k);p[to].push(...cards);
+ if(to<6){score+=10}else if(i===1)score+=5;else if(i<6)score=Math.max(0,score-15);
+ const t=p[i][p[i].length-1];if(i>=6&&t&&!t.u){t.u=true;score+=5}
+ render();check();
+}
+function target(i,k){
+ const c=p[i][k],n=p[i].length-k;
+ for(let to=2;to<13;to++){if(to===i||(i<6&&i>1&&to<6))continue;if(i>=6&&k===0&&to>=6&&!p[to].length)continue;if(fits(c,to,n))return to}
+}
+function deal(){
+ if(!p[0].length&&!p[1].length)return;
+ snap();
+ if(p[0].length){for(let n=0;n<draw&&p[0].length;n++){const c=p[0].pop();c.u=true;p[1].push(c)}}
+ else{p[0]=p[1].reverse();p[0].forEach(c=>c.u=false);p[1]=[];if(draw===1)score=Math.max(0,score-100)}
+ render('deal');check();
+}
+const ready=()=>p.slice(6).every(t=>t.every(c=>c.u))&&(draw===1||!p[0].length&&!p[1].length);
+function check(){
+ if(done)return;
+ if([2,3,4,5].every(i=>p[i].length===13))return win();
+ clearTimeout(dt);
+ if(ready()){if(!auto)$('bAuto').onclick();return}
+ dt=setTimeout(deadCheck,450);
+}
+// Mati = tidak ada urutan langkah yang membuka kartu, menambah fondasi, atau memakai kartu pasar
+function isDead(){
+ const real=p,key=s=>s.map(a=>a.map(c=>c.s*13+c.r+(c.u?'':'d')).join()).join('|');
+ const count=s=>[s.slice(6).flat().filter(c=>!c.u).length,s.slice(2,6).flat().length,s[0].length+s[1].length];
+ const [h0,f0,w0]=count(real),first=JSON.stringify(real),seen=new Set([key(real)]),stack=[first];
+ let result=true,n=0;
+ search:while(stack.length){
+  const cur=stack.pop();if(++n>4000){result=false;break}
+  const next=[];p=JSON.parse(cur);
+  for(let i=1;i<13;i++)for(let k=0;k<p[i].length;k++){
+   if(!movable(i,k))continue;
+   for(let to=2;to<13;to++){
+    if(to===i||(i>1&&i<6&&to<6)||!fits(p[i][k],to,p[i].length-k))continue;
+    const s=JSON.parse(cur);s[to].push(...s[i].splice(k));
+    if(i>=6&&s[i].length)s[i][s[i].length-1].u=true;
+    next.push(s);
+   }
+  }
+  if(p[0].length||p[1].length){
+   const s=JSON.parse(cur);
+   if(s[0].length){for(let d=0;d<draw&&s[0].length;d++){const c=s[0].pop();c.u=true;s[1].push(c)}}
+   else{s[0]=s[1].reverse();s[0].forEach(c=>c.u=false);s[1]=[]}
+   next.push(s);
+  }
+  for(const s of next){
+   const [h,f,w]=count(s);
+   if(h<h0||f>f0||w<w0){result=false;break search}
+   const id=key(s);if(!seen.has(id)){seen.add(id);stack.push(JSON.stringify(s))}
+  }
+ }
+ p=real;return result;
+}
+function deadCheck(){
+ if(done||auto||dg)return;
+ if(!isDead()){warned=false;return}
+ if(warned)return;warned=true;
+ open_('<h2>Langkah sudah mati</h2><p>Tidak ada lagi langkah yang memajukan permainan.</p><button class="btn" id="again">Game baru</button><button class="btn g" id="back">Undo</button><button class="btn g" id="x">Tutup</button>');
+ $('again').onclick=newGame;$('x').onclick=close_;
+ $('back').onclick=()=>{close_();warned=false;$('bUndo').onclick()};
+}
+function win(){
+ done=true;clearInterval(timer);clearInterval(auto);
+ const bonus=time>30?Math.floor(700000/time):0;score+=bonus;
+ rec.menang++;rec.skor=Math.max(rec.skor,score);rec.waktu=rec.waktu?Math.min(rec.waktu,time):time;save('sol-rec',rec);
+ stats();
+ open_(`<h2>Menang!</h2>${row('Skor',score)}${row('Langkah',moves)}${row('Waktu',fmt(time))}<button class="btn g" id="share">Salin hasil</button><button class="btn" id="again">Game baru</button>`);
+ $('again').onclick=newGame;
+ adUI();
+ $('share').onclick=e=>{const t=`Soliter Klasik: skor ${score}, ${moves} langkah, waktu ${fmt(time)}. Bisa kalahkan?`;
+  navigator.clipboard?.writeText(t).then(()=>e.target.textContent='Tersalin',()=>e.target.textContent=t)};
+}
+const row=(a,b)=>`<div class="row"><span>${a}</span><b>${b}</b></div>`;
+function open_(h){$('box').innerHTML=h;$('ov').style.display='grid'}
+function close_(){$('ov').style.display='none'}
+
+let dg=null,dt,warned=false;
+B.onpointerdown=e=>{
+ if(done||auto||dg)return;
+ const c=e.target.closest('.c,.slot');if(!c)return;
+ if(c.dataset.p===undefined){if(c.textContent==='↻')deal();return}
+ const i=+c.dataset.p,k=+c.dataset.k;
+ if(i===0){deal();return}
+ if(!movable(i,k))return;
+ const els=p[i].slice(k).map((_,n)=>el(i,k+n));
+ dg={i,k,els,x:e.clientX,y:e.clientY,far:false};
+ B.setPointerCapture(e.pointerId);
+};
+B.onpointermove=e=>{
+ if(!dg)return;const dx=e.clientX-dg.x,dy=e.clientY-dg.y;
+ if(Math.hypot(dx,dy)>6)dg.far=true;
+ if(dg.far)dg.els.forEach(x=>{x.classList.add('drag');x.style.transform=`translate(${dx}px,${dy}px)`});
+};
+B.onpointerup=()=>{
+ if(!dg)return;const{i,k,els,far}=dg;dg=null;
+ let to;
+ if(!far)to=target(i,k);
+ else{const r=els[0].getBoundingClientRect(),b=B.getBoundingClientRect(),cx=r.left-b.left+W/2,cy=r.top-b.top+H/2;
+  let best=1e9;for(let t=2;t<13;t++){if(t===i||(t<6)!==(cy<H+10)||!fits(p[i][k],t,p[i].length-k))continue;
+   const d=Math.abs(pos[t].x+W/2-cx);if(d<W&&d<best){best=d;to=t}}}
+ to===undefined?render():move(i,k,to);
+};
+B.onpointercancel=()=>{dg=null;render()};
+
+$('bNew').onclick=newGame;
+$('bUndo').onclick=()=>{if(!hist.length||done||auto)return;({p,score,moves}=JSON.parse(hist.pop()));render()};
+$('bHint').onclick=()=>{
+ if(done)return;render();
+ let found;
+ for(const i of [6,7,8,9,10,11,12,1]){
+  for(let k=0;k<p[i].length&&!found;k++){
+   if(!movable(i,k))continue;const to=target(i,k);if(to===undefined)continue;
+   const below=p[i][k-1];
+   if(i>=6&&to>=6&&below&&below.u)continue;
+   found=[el(i,k),el(to,p[to].length-1)];
+  }
+  if(found)break;
+ }
+ if(!found)found=[B.querySelector('[data-p="0"][data-k="'+(p[0].length-1)+'"]')||(p[1].length?B.querySelector('.slot'):null)];
+ found.forEach(x=>x?.classList.add('h'));
+ if(!found.some(Boolean))open_('<h2>Tidak ada langkah</h2><button class="btn" id="again">Game baru</button>'),$('again').onclick=newGame;
+};
+$('bAuto').onclick=()=>{
+ if(auto)return;
+ auto=setInterval(()=>{
+  for(const i of [1,6,7,8,9,10,11,12]){const k=p[i].length-1;if(k<0)continue;
+   for(let f=2;f<6;f++)if(fits(p[i][k],f,1)){move(i,k,f);return}}
+  deal();
+ },170);
+};
+$('bSet').onclick=()=>{
+ if(auto)return;
+ open_(`<h2>Atur</h2><p>Mengganti mode akan memulai game baru.</p><button class="btn" id="d1">Buka 1 kartu${draw===1?' ✓':''}</button><button class="btn" id="d3">Buka 3 kartu${draw===3?' ✓':''}</button>${tour?'':`<button class="btn" id="ez">Mode mudah: ${easy?'Nyala':'Mati'}</button>`}<p style="margin-top:16px">Warna latar</p><div id="sw">${BG.map(([n,c])=>`<button aria-label="${n}" title="${n}" data-bg="${c}" style="background:${c}"></button>`).join('')}<input type="color" id="cc" aria-label="Warna lain" value="${bg}"></div><button class="btn g" id="x">Tutup</button>`);
+ if(!tour)$('ez').onclick=()=>{easy=!easy;save('sol-easy',easy);newGame()};
+ $('sw').onclick=e=>{const c=e.target.dataset.bg;if(c)setBg(c)};
+ $('cc').oninput=e=>{const h=e.target.value;setBg('#'+[1,3,5].map(i=>Math.round(parseInt(h.slice(i,i+2),16)*.7).toString(16).padStart(2,'0')).join(''))};
+ [1,3].forEach(n=>$('d'+n).onclick=()=>{draw=n;save('sol-draw',n);newGame()});$('x').onclick=close_;
+};
+$('bRec').onclick=()=>{
+ if(auto)return;
+ open_(`<h2>Rekor Anda</h2>${row('Dimainkan',rec.main)}${row('Menang',rec.menang)}${row('Skor tertinggi',rec.skor||'-')}${row('Waktu tercepat',rec.waktu?fmt(rec.waktu):'-')}<button class="btn" id="x">Tutup</button>`);
+ $('x').onclick=close_;
+};
+const BG=[['Hijau','#1f7320'],['Biru','#14558f'],['Toska','#0f6b68'],['Marun','#7a1024'],['Ungu','#4b2478'],['Cokelat','#6b4423'],['Hitam','#20242a']];
+let bg;
+function setBg(c){bg=c;const s=document.documentElement.style;s.setProperty('--felt',c);s.setProperty('--dark',`color-mix(in srgb,${c} 70%,#000)`);save('sol-bg',c)}
+setBg(load('sol-bg','#1f7320'));
+addEventListener('resize',()=>render());
+send('ready');
+newGame();
+</script>
+</body>
+</html>
